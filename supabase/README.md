@@ -1,0 +1,86 @@
+# Сервер на Supabase: сохранение, бот и оплата
+
+Что это даёт: прогресс привычек и платная подписка лежат в базе Supabase, а не только в телефоне.
+Бот работает без своего сервера: Telegram сам присылает обновления на вебхук.
+
+Нужно всё делать в браузере на телефоне — терминал не нужен.
+
+## 1. Проект и таблица
+
+1. [supabase.com](https://supabase.com) → New project → имя, регион ближе к вам, пароль базы.
+2. SQL Editor → New query → вставьте [schema.sql](schema.sql) → Run.
+
+## 2. Секреты
+
+Edge Functions → Secrets (или Project Settings → Edge Functions → Secrets), добавьте:
+
+| Имя | Значение |
+| --- | --- |
+| `BOT_TOKEN` | токен из [@BotFather](https://t.me/BotFather) |
+| `WEBAPP_URL` | `https://streak-uakc--preview.freemilk.app` |
+| `PRICE_LIFETIME` | `1490` |
+| `PRICE_MONTH` | `149` |
+| `WEBHOOK_SECRET` | любая длинная строка, например 30 случайных символов |
+| `CRON_SECRET` | другая длинная строка |
+| `TZ` | `Europe/Moscow` |
+
+## 3. Функции
+
+Edge Functions → Deploy a new function → имя → вставить код. Для каждой функции
+**выключите «Verify JWT»** (иначе Supabase отклонит запросы приложения), затем Deploy.
+
+| Имя | Файл | Зачем |
+| --- | --- | --- |
+| `pay` | [pay/index.ts](functions/pay/index.ts) | синк прогресса, статус PRO, счёт в Stars |
+| `telegram` | [telegram/index.ts](functions/telegram/index.ts) | вебхук: оплата и `/start` |
+| `remind` | [remind/index.ts](functions/remind/index.ts) | ежедневное напоминание |
+
+## 4. Вебхук бота
+
+Один раз откройте в браузере, подставив токен, адрес проекта и `WEBHOOK_SECRET`:
+
+```
+https://api.telegram.org/bot<ТОКЕН>/setWebhook?url=https://<проект>.supabase.co/functions/v1/telegram&secret_token=<WEBHOOK_SECRET>&allowed_updates=["message","pre_checkout_query"]
+```
+
+Ответ должен быть `{"ok":true,"result":true,"description":"Webhook was set"}`.
+Проверить: `.../getWebhookInfo`. Если вы запускали `bot/bot.mjs`, сначала остановите его —
+Telegram не отдаёт обновления и по вебхуку, и по поллингу одновременно.
+
+## 5. Напоминание по расписанию
+
+Database → Extensions → включите `pg_cron` и `pg_net`. Затем SQL Editor:
+
+```sql
+select cron.schedule('streak-remind', '0 6 * * *', $job$
+  select net.http_post(
+    url := 'https://<проект>.supabase.co/functions/v1/remind',
+    headers := '{"content-type":"application/json","x-cron-secret":"<CRON_SECRET>"}'::jsonb,
+    body := '{}'::jsonb
+  );
+$job$);
+```
+
+`0 6 * * *` — это 6:00 UTC, то есть 9:00 по Москве. Проверить: `select * from cron.job;`.
+
+## 6. Подключить приложение
+
+В `config.js`:
+
+```js
+apiUrl: 'https://<проект>.supabase.co/functions/v1/pay',
+```
+
+После этого кнопка в приложении должна показывать «Купить навсегда · 1490 Stars»,
+а прогресс — синхронизироваться. Проверка на живом аккаунте: временно `PRICE_LIFETIME=1`.
+
+## Что важно знать
+
+- Функции без «Verify JWT» открыты для всех, поэтому каждая проверяет `initData`
+  (или секретный заголовок у `remind`). Без этого чужой запрос включит себе PRO.
+- Бесплатный проект Supabase засыпает без активности; ежедневный `remind` её создаёт.
+  Если проект всё же заснул, разбудите его в дашборде: пока он спит, оплата не подтверждается.
+- Синк — «последняя запись важнее», привычки объединяются по id. Если два устройства
+  правят одновременно, пара отметок может потеряться.
+- У `streak_users` нет политик доступа: читать и писать может только сервисный ключ,
+  то есть функции. Ключ `anon` таблицу не видит.

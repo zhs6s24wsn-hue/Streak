@@ -2,8 +2,9 @@
 window.APP_CONFIG = {
   // Логин бота без @, например 'streak_habits_bot'. Нужен для ссылки-приглашения.
   botUsername: '',
-  // Адрес бота-сервера без / на конце: https://streak-bot.onrender.com
-  // Пока пусто — оплата работает в демо-режиме и ничего не списывает.
+  // Полный адрес ручки (без него — демо и без синка).
+  // Supabase: https://<проект>.supabase.co/functions/v1/pay
+  // Свой сервер: https://ваш-бот/api/pay
   apiUrl: '',
   // Цена подписки PRO в Telegram Stars (в месяц).
   priceStars: 149,

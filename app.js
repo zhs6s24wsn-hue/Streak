@@ -52,7 +52,7 @@
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (err) { saved = null; }
     if (!saved || typeof saved !== 'object' || !Array.isArray(saved.habits)) {
-      saved = { habits: [], pro: false, proPlan: '', proUntil: 0, ref: null, theme: 'auto', freezes: { m: '', n: 0 }, createdAt: Date.now() };
+      saved = { habits: [], pro: false, proPlan: '', proUntil: 0, syncedAt: 0, ref: null, theme: 'auto', freezes: { m: '', n: 0 }, createdAt: Date.now() };
     }
     if (THEMES.indexOf(saved.theme) < 0) saved.theme = 'auto';
     if (!saved.freezes || typeof saved.freezes !== 'object') saved.freezes = { m: '', n: 0 };
@@ -65,6 +65,12 @@
   }
 
   function save() {
+    saveQuiet();
+    scheduleSync();
+  }
+
+  // Без отправки в облако: для служебных полей, например времени синка.
+  function saveQuiet() {
     try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (err) { /* приватный режим */ }
   }
 
@@ -987,21 +993,93 @@
     toast('PRO включён (демо)');
   }
 
-  /* ---------- оплата через бота ---------- */
-  // Запрос к боту-серверу: initData уходит в заголовке, а не в адресе.
-  function api(path, body) {
-    const initData = tg && tg.initData ? tg.initData : '';
-    const base = String(cfg.apiUrl || '').replace(/\/+$/, '');
-    return fetch(base + '/api/' + path, {
+  /* ---------- облако: прогресс и оплата ---------- */
+  // Одна ручка на всё — адрес в cfg.apiUrl: Supabase → …/functions/v1/pay,
+  // свой сервер → …/api/pay. initData уходит в заголовке, а не в адресе.
+  function cloudReady() {
+    return Boolean(cfg.apiUrl && tg && tg.initData);
+  }
+
+  function api(action, body) {
+    const payload = Object.assign({ action: action }, body || {});
+    return fetch(cfg.apiUrl, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-init-data': initData },
-      body: JSON.stringify(body || {})
+      headers: {
+        'content-type': 'application/json',
+        'x-init-data': tg && tg.initData ? tg.initData : ''
+      },
+      body: JSON.stringify(payload)
     }).then((res) => res.json()).catch(() => null);
+  }
+
+  function snapshot() {
+    return { habits: state.habits, freezes: state.freezes };
+  }
+
+  // Привычки объединяем по id: чужие отметки не теряем, свои при совпадении важнее.
+  function mergeHabits(local, remote) {
+    const byId = new Map();
+    remote.forEach((habit) => {
+      if (habit && typeof habit.id === 'string') byId.set(habit.id, habit);
+    });
+    local.forEach((habit) => {
+      if (!habit || typeof habit.id !== 'string') return;
+      const other = byId.get(habit.id);
+      if (!other) { byId.set(habit.id, habit); return; }
+      byId.set(habit.id, Object.assign({}, other, habit, {
+        days: Object.assign({}, other.days || {}, habit.days || {}),
+        frozen: Object.assign({}, other.frozen || {}, habit.frozen || {}),
+        notes: Object.assign({}, other.notes || {}, habit.notes || {})
+      }));
+    });
+    return Array.from(byId.values()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  }
+
+  function applyPro(data) {
+    if (typeof data.pro !== 'boolean') return;
+    state.pro = data.pro;
+    state.proPlan = data.plan || '';
+    state.proUntil = Number(data.until) || 0;
+  }
+
+  let syncTimer = 0;
+
+  // После каждой отметки не дёргаем сервер сразу: ждём 1.5 с паузы.
+  function scheduleSync() {
+    if (!cloudReady()) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => { cloudSync(); }, 1500);
+  }
+
+  // Сначала забираем серверное, объединяем по id, потом отдаём своё.
+  function cloudSync() {
+    if (!cloudReady()) return Promise.resolve(null);
+    return api('sync', {}).then((data) => {
+      if (!data) return null;
+      applyPro(data);
+
+      let merged = false;
+      if (data.state && Array.isArray(data.state.habits)) {
+        const before = JSON.stringify(state.habits);
+        state.habits = mergeHabits(state.habits, data.state.habits);
+        merged = JSON.stringify(state.habits) !== before;
+        if (merged) render();
+      }
+
+      const sentAt = Date.now();
+      return api('sync', { savedAt: sentAt, state: snapshot() }).then((saved) => {
+        if (!saved) return data;
+        applyPro(saved);
+        state.syncedAt = Number(saved.savedAt) || sentAt;
+        saveQuiet();
+        return saved;
+      });
+    });
   }
 
   function buyPro() {
     if (state.pro) { toast('PRO уже активен'); return; }
-    if (!cfg.apiUrl || !tg || !tg.openInvoice || !tg.initData) { unlockProDemo(); return; }
+    if (!cloudReady()) { unlockProDemo(); return; }
 
     const button = el('pro-buy');
     button.disabled = true;
@@ -1015,41 +1093,40 @@
       tg.openInvoice(data.url, (status) => {
         if (status === 'paid') refreshPro(true);
         else if (status === 'cancelled') toast('Оплата отменена');
-        else if (status === 'failed') toast('Оплата не прошла');
+        else if (status === 'failed') toast('Плата не прошла');
         else if (status === 'pending') toast('Ожидаем оплату');
       });
     });
   }
 
-  // Сверяем статус с ботом: так покупка возвращается и на новом устройстве.
-  // После оплаты бот может узнать о платеже на пару секунд позже — поэтому пара повторов.
+  // Сверяем покупку с сервером: так PRO возвращается на новом устройстве.
+  // После оплаты сервер может узнать о платеже на пару секунд позже — поэтому повторы.
   function refreshPro(loud, attempt) {
+    if (!cloudReady()) {
+      if (loud) unlockProDemo();
+      return;
+    }
     const tryNo = attempt || 0;
-    api('status', {}).then((data) => {
-      if (!data || typeof data.pro !== 'boolean') {
+    cloudSync().then((data) => {
+      if (!data) {
         if (loud && tryNo < 3) { setTimeout(() => refreshPro(true, tryNo + 1), 1500); return; }
         if (loud) { toast('Не удалось проверить покупку'); renderPlans(); }
         return;
       }
-      state.pro = data.pro;
-      state.proPlan = data.plan || '';
-      state.proUntil = Number(data.until) || 0;
-      save();
-      render();
-      if (!data.pro) {
-        if (loud && tryNo < 3) { setTimeout(() => refreshPro(true, tryNo + 1), 1500); return; }
-        if (loud) toast('Покупка не найдена');
+      if (data.pro) {
+        if (!loud) return;
+        closeSheets();
+        haptic('done');
+        toast(data.plan === 'monthly' ? 'PRO на месяц активен' : 'PRO навсегда активен');
         return;
       }
-      if (!loud) return;
-      closeSheets();
-      haptic('done');
-      toast(data.plan === 'monthly' ? 'PRO на месяц активен' : 'PRO навсегда активен');
+      if (loud && tryNo < 3) { setTimeout(() => refreshPro(true, tryNo + 1), 1500); return; }
+      if (loud) toast('Покупка не найдена');
     });
   }
 
   function restorePro() {
-    if (!cfg.apiUrl || !tg || !tg.initData) { toast('Восстановление включится вместе с оплатой'); return; }
+    if (!cloudReady()) { toast('Восстановление включится вместе с сервером'); return; }
     toast('Проверяем покупку…');
     refreshPro(true);
   }
@@ -1073,7 +1150,7 @@
     render();
     bind();
     syncBackButton();
-    if (cfg.apiUrl) refreshPro(false);
+    if (cloudReady()) cloudSync();
     // Заставка держится ~2.9 с; приветствие показываем сразу после неё.
     if (!state.onboarded) setTimeout(showWelcome, 2900);
   }

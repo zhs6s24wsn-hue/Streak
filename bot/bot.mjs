@@ -9,9 +9,10 @@
  *   PRICE_LIFETIME=1490 PRICE_MONTH=149 \
  *   node bot/bot.mjs
  *
- * API (адрес впишите в config.js → apiUrl, без / на конце):
- *   POST /api/invoice  {plan: 'lifetime' | 'monthly'}  → {url}
- *   POST /api/status                                  → {pro, plan, until}
+ * API (адрес впишите в config.js → apiUrl целиком):
+ *   POST /api/pay  {action:'sync', savedAt, state} → {pro, plan, until, state, savedAt}
+ *                  {action:'status'}              → {pro, plan, until}
+ *                  {action:'invoice', plan}       → {url}
  *   Заголовок X-Init-Data — это Telegram.WebApp.initData, он проверяется по HMAC.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -41,7 +42,7 @@ const SECRET = createHmac('sha256', 'WebAppData').update(TOKEN).digest();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-let users = new Map(); // chatId -> { chatId, firstName, addedAt, lastPing, proPlan, proUntil, paidAt }
+let users = new Map(); // chatId -> { chatId, firstName, addedAt, lastPing, proPlan, proUntil, paidAt, state, savedAt }
 let offset = 0;
 let lastRemindDay = '';
 
@@ -305,7 +306,7 @@ const server = createServer(async (req, res) => {
   }
 
   const url = new URL(req.url || '/', 'http://localhost');
-  if (req.method !== 'POST' || url.pathname.indexOf('/api/') !== 0) {
+  if (req.method !== 'POST') {
     send(res, 404, { error: 'not found' });
     return;
   }
@@ -316,24 +317,53 @@ const server = createServer(async (req, res) => {
     return;
   }
 
-  if (url.pathname === '/api/status') {
-    send(res, 200, statusOf(users.get(user.id)));
-    return;
-  }
-
-  if (url.pathname === '/api/invoice') {
-    if (isPro(users.get(user.id))) {
-      send(res, 200, { error: 'PRO уже активен' });
-      return;
-    }
+  if (url.pathname === '/api/pay') {
     const body = await readBody(req);
-    const plan = body.plan === 'monthly' ? 'monthly' : 'lifetime';
-    const result = await makeInvoice(user, plan);
-    if (!result.ok) {
-      send(res, 502, { error: result.description || 'Telegram не создал счёт' });
+    const action = String(body.action || 'sync');
+    const record = users.get(user.id);
+    const status = statusOf(record);
+
+    if (action === 'invoice') {
+      if (isPro(record)) { send(res, 200, { error: 'PRO уже активен' }); return; }
+      const result = await makeInvoice(user, body.plan === 'monthly' ? 'monthly' : 'lifetime');
+      if (!result.ok) {
+        send(res, 502, { error: result.description || 'Telegram не создал счёт' });
+        return;
+      }
+      send(res, 200, { url: result.result });
       return;
     }
-    send(res, 200, { url: result.result });
+
+    if (action === 'status') { send(res, 200, status); return; }
+
+    // sync: сохраняем прогресс, если он свежее, и отдаём итог.
+    const savedAt = Number(body.savedAt) || 0;
+    const state = body.state && Array.isArray(body.state.habits) ? body.state : null;
+    if (!record) {
+      const created = {
+        chatId: Number(user.id),
+        firstName: user.first_name || '',
+        addedAt: Date.now(),
+        lastPing: '',
+        proPlan: '',
+        proUntil: 0,
+        state: state,
+        savedAt: savedAt
+      };
+      users.set(created.chatId, created);
+      await saveUsers();
+      send(res, 200, Object.assign({ state: state, savedAt: savedAt }, statusOf(created)));
+      return;
+    }
+    const storedAt = Number(record.savedAt) || 0;
+    if (state && savedAt > storedAt) {
+      record.state = state;
+      record.savedAt = savedAt;
+      await saveUsers();
+      send(res, 200, Object.assign({ state: state, savedAt: savedAt }, status));
+      return;
+    }
+    send(res, 200, Object.assign({ state: record.state || null, savedAt: storedAt }, status));
     return;
   }
 

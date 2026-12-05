@@ -1,0 +1,127 @@
+// @ts-nocheck
+/**
+ * Supabase Edge Function «telegram»: вебхук бота.
+ * Telegram сам присылает сюда обновления — поллинг не нужен.
+ *
+ * Деплой: Dashboard → Edge Functions → имя telegram → выключить «Verify JWT».
+ * Секреты: BOT_TOKEN, WEBAPP_URL, WEBHOOK_SECRET.
+ * Затем один раз откройте в браузере:
+ *   https://api.telegram.org/bot<ТОКЕН>/setWebhook?url=https://<проект>.supabase.co/functions/v1/telegram&secret_token=<WEBHOOK_SECRET>
+ *   &allowed_updates=["message","pre_checkout_query"]
+ */
+const BOT_TOKEN = Deno.env.get('BOT_TOKEN') || '';
+const WEBAPP_URL = (Deno.env.get('WEBAPP_URL') || '').replace(/\/+$/, '');
+const WEBHOOK_SECRET = Deno.env.get('WEBHOOK_SECRET') || '';
+const SUB_PERIOD = 2592000;
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
+const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+
+function headers() {
+  return { apikey: SERVICE_KEY, authorization: 'Bearer ' + SERVICE_KEY, 'content-type': 'application/json' };
+}
+
+async function readRow(userId) {
+  const query = '/rest/v1/streak_users?user_id=eq.' + encodeURIComponent(userId) + '&select=user_id,plan,until';
+  const res = await fetch(SUPABASE_URL + query, { headers: headers() });
+  if (!res.ok) return null;
+  const rows = await res.json();
+  return rows && rows[0] ? rows[0] : null;
+}
+
+async function writeRow(row) {
+  const res = await fetch(SUPABASE_URL + '/rest/v1/streak_users?on_conflict=user_id', {
+    method: 'POST',
+    headers: Object.assign({ prefer: 'resolution=merge-duplicates' }, headers()),
+    body: JSON.stringify(row)
+  });
+  return res.ok;
+}
+
+function tg(method, payload) {
+  return fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/' + method, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload || {})
+  }).then((res) => res.json()).catch(() => ({}));
+}
+
+function appButton(text) {
+  return WEBAPP_URL ? { inline_keyboard: [[{ text: text, web_app: { url: WEBAPP_URL } }]] } : undefined;
+}
+
+function untilLabel(ms) {
+  return new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long' })
+    .format(new Date(ms));
+}
+
+async function onPaid(chatId, payment) {
+  const parts = String(payment.invoice_payload || '').split(':');
+  const plan = parts[1] === 'monthly' ? 'monthly' : 'lifetime';
+  const until = plan === 'monthly'
+    ? Number(payment.subscription_expiration_date || 0) * 1000 || Date.now() + SUB_PERIOD * 1000
+    : 0;
+
+  const row = (await readRow(chatId)) || {};
+  await writeRow({
+    user_id: Number(chatId),
+    plan: plan,
+    until: plan === 'monthly' ? new Date(until).toISOString() : null,
+    paid_at: new Date().toISOString(),
+    created_at: row.created_at || new Date().toISOString()
+  });
+
+  await tg('sendMessage', {
+    chat_id: chatId,
+    text: plan === 'lifetime'
+      ? 'PRO навсегда включён. Все привычки, 3 заморозки в месяц и своё время напоминаний — твои. Спасибо!'
+      : 'PRO на месяц включён до ' + untilLabel(until) + '. Он продлится сам, если не отменить.',
+    reply_markup: appButton('Открыть «Стрик»'),
+    link_preview_options: { is_disabled: true }
+  });
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return new Response('ok');
+  if (WEBHOOK_SECRET && req.headers.get('x-telegram-bot-api-secret-token') !== WEBHOOK_SECRET) {
+    return new Response('no', { status: 401 });
+  }
+
+  let update = {};
+  try {
+    update = await req.json();
+  } catch (err) {
+    return new Response('ok');
+  }
+
+  if (update.pre_checkout_query) {
+    const query = update.pre_checkout_query;
+    const known = /^pro:(lifetime|monthly):\d+:/.test(String(query.invoice_payload || ''));
+    await tg('answerPreCheckoutQuery', {
+      pre_checkout_query_id: query.id,
+      ok: known,
+      error_message: known ? undefined : 'Неизвестный платёж'
+    });
+    return new Response('ok');
+  }
+
+  const message = update.message;
+  if (!message || !message.chat) return new Response('ok');
+  const chatId = message.chat.id;
+
+  if (message.successful_payment) {
+    await onPaid(chatId, message.successful_payment);
+    return new Response('ok');
+  }
+
+  const text = (message.text || '').trim();
+  if (text.indexOf('/start') === 0) {
+    await tg('sendMessage', {
+      chat_id: chatId,
+      text: 'Привет! Я помню про твои привычки.\n\nКаждый день пришлю напоминание — отметить всё нужно 30 секунд.',
+      reply_markup: appButton('Открыть «Стрик»'),
+      link_preview_options: { is_disabled: true }
+    });
+  }
+
+  return new Response('ok');
+});

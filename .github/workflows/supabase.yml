@@ -27,9 +27,6 @@ jobs:
       SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
       BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
       WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
-      # Необязательно: без них оплата идёт в Stars.
-      PAY_CURRENCY: ${{ secrets.PAY_CURRENCY }}
-      PROVIDER_TOKEN: ${{ secrets.PROVIDER_TOKEN }}
       SITE: https://zhs6s24wsn-hue.github.io/Streak/
     steps:
       - uses: actions/checkout@v4
@@ -83,8 +80,6 @@ jobs:
             "WEBHOOK_SECRET=$WEBHOOK_SECRET" \
             "CRON_SECRET=$WEBHOOK_SECRET" \
             "OWNER_ID=${{ secrets.OWNER_ID }}" \
-            "PAY_CURRENCY=${PAY_CURRENCY:-XTR}" \
-            "PROVIDER_TOKEN=${PROVIDER_TOKEN}" \
             "TZ=Europe/Moscow" \
             --project-ref "$SUPABASE_PROJECT_REF" \
             --yes

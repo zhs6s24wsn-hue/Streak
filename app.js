@@ -338,6 +338,9 @@
     el('pro-line').textContent = state.pro
       ? 'PRO активен · привычек: ' + total
       : 'Бесплатно: ' + Math.min(total, cfg.freeLimit) + ' из ' + cfg.freeLimit;
+    el('pro-chip').classList.toggle('is-on', !!state.pro);
+    el('pro-chip').setAttribute('aria-pressed', String(!!state.pro));
+    el('pro-chip-text').textContent = state.pro ? 'PRO' : 'Подключить';
 
     el('list').innerHTML = state.habits.map(habitHtml).join('');
     el('empty').hidden = total > 0;
@@ -416,13 +419,14 @@
     button.disabled = !!state.pro;
     if (state.pro) button.textContent = 'PRO активен';
     else if (!cfg.apiUrl) button.textContent = 'Включить PRO (демо)';
-    else if (plan === 'lifetime') button.textContent = 'Купить навсегда · ' + cfg.priceLifetimeStars + ' ' + (cfg.currencyName || 'Stars');
-    else button.textContent = 'Подписка · ' + cfg.priceStars + ' Stars в месяц';
+    else if (plan === 'lifetime') button.textContent = 'Купить навсегда · ' + cfg.priceLifetimeStars + ' ⭐';
+    else button.textContent = 'Подписка · ' + cfg.priceStars + ' ⭐ в месяц';
 
     el('pro-restore').hidden = !cfg.apiUrl || !!state.pro;
     el('price-note').textContent = cfg.apiUrl
       ? 'Оплата через Telegram Stars. Правила возврата — по правилам Telegram.'
       : 'Демо: ничего не списывается. Настоящую оплату включает бот — впишите его адрес в config.js → apiUrl (см. README).';
+    syncFullscreen();
   }
 
   function render() {
@@ -507,6 +511,23 @@
     save();
     applyScheme();
     renderSettings();
+    haptic('pick');
+  }
+
+  /* ---------- полный экран ---------- */
+  function syncFullscreen() {
+    const full = Boolean(tg && tg.isFullscreen);
+    el('menu-full-val').textContent = full ? 'Вкл' : 'Выкл';
+    document.documentElement.classList.toggle('is-full', full);
+  }
+
+  function toggleFullscreen() {
+    if (!tg || !tg.requestFullscreen) { toast('Полный экран доступен в Telegram'); return; }
+    if (tg.isFullscreen) {
+      if (tg.exitFullscreen) tg.exitFullscreen();
+    } else {
+      tg.requestFullscreen();
+    }
     haptic('pick');
   }
 
@@ -904,6 +925,11 @@
     el('share').addEventListener('click', share);
     el('save').addEventListener('click', addHabit);
     el('pro-buy').addEventListener('click', buyPro);
+    el('pro-chip').addEventListener('click', () => {
+      if (state.pro) toast('PRO активен');
+      else openSheet('paywall');
+    });
+    el('menu-full').addEventListener('click', toggleFullscreen);
     el('pro-restore').addEventListener('click', restorePro);
     el('pro-line').addEventListener('click', () => { if (!state.pro) openSheet('paywall'); });
     el('plan-seg').addEventListener('click', (event) => {
@@ -1153,7 +1179,9 @@
       if (tg.expand) tg.expand();
       if (tg.onEvent) tg.onEvent('themeChanged', applyScheme);
       if (tg.BackButton) tg.BackButton.onClick(onBack);
+      if (tg.onEvent) tg.onEvent('fullscreenChanged', syncFullscreen);
     }
+    syncFullscreen();
 
     el('paywall-lead').textContent = 'В бесплатной версии — ' + cfg.freeLimit + ' привычки. PRO снимает лимит.';
     el('wl-freeze').textContent = cfg.freezeFree;

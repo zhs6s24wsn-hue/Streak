@@ -28,9 +28,15 @@
           <p class="date" id="date">—</p>
           <h1 class="title">Сегодня</h1>
         </div>
-        <button class="icon-btn" id="share" type="button" aria-label="Пригласить друга">
-          <span aria-hidden="true">↗</span>
-        </button>
+        <div class="top-actions">
+          <button class="pro-chip" id="pro-chip" type="button" aria-label="Подписка PRO">
+            <span class="pro-star" aria-hidden="true">⭐</span>
+            <span id="pro-chip-text">PRO</span>
+          </button>
+          <button class="icon-btn" id="share" type="button" aria-label="Пригласить друга">
+            <span aria-hidden="true">↗</span>
+          </button>
+        </div>
       </div>
 
       <div class="ring-row">
@@ -103,6 +109,11 @@
       <button type="button" data-theme="light" role="radio" aria-checked="false">Светлая</button>
       <button type="button" data-theme="dark" role="radio" aria-checked="false">Тёмная</button>
     </div>
+
+    <h2 class="section-title">Экран</h2>
+    <ul class="menu">
+      <li><button class="menu-item" id="menu-full" type="button"><span>На весь экран</span><span class="menu-val" id="menu-full-val">Выкл</span></button></li>
+    </ul>
 
     <h2 class="section-title">Аккаунт</h2>
     <ul class="menu">

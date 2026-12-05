@@ -16,6 +16,10 @@ const PRICE_LIFETIME = Number(Deno.env.get('PRICE_LIFETIME') || 1490);
 const PRICE_MONTH = Number(Deno.env.get('PRICE_MONTH') || 149);
 // Как freeLimit в config.js: сколько привычек доступно без PRO.
 const FREE_LIMIT = Number(Deno.env.get('FREE_LIMIT') || 3);
+// Валюта разового платежа: XTR (Stars) по умолчанию, RUB — с ЮKassa.
+const PAY_CURRENCY = (Deno.env.get('PAY_CURRENCY') || 'XTR').toUpperCase();
+// Токен провайдера из BotFather → Payments; для Stars не нужен.
+const PROVIDER_TOKEN = Deno.env.get('PROVIDER_TOKEN') || '';
 const SUB_PERIOD = 2592000;
 const INIT_MAX_AGE = 86400;
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
@@ -94,16 +98,24 @@ function statusOf(row) {
 
 async function createInvoice(userId, plan) {
   const lifetime = plan === 'lifetime';
+  // Подписка в Telegram бывает только в Stars (XTR), разовый платёж — в PAY_CURRENCY.
+  const currency = lifetime ? PAY_CURRENCY : 'XTR';
+  const price = lifetime ? PRICE_LIFETIME : PRICE_MONTH;
   const request = {
     title: lifetime ? 'Стрик PRO навсегда' : 'Стрик PRO на месяц',
     description: lifetime
       ? 'Все привычки, 3 заморозки в месяц и своё время напоминаний. Один платёж, без продлений.'
       : 'Все привычки, 3 заморозки в месяц и своё время напоминаний. Продлевается каждый месяц.',
     payload: 'pro:' + plan + ':' + userId + ':' + Date.now().toString(36),
-    currency: 'XTR',
-    prices: [{ label: lifetime ? 'PRO навсегда' : 'PRO на месяц', amount: lifetime ? PRICE_LIFETIME : PRICE_MONTH }]
+    currency: currency,
+    prices: [{
+      label: lifetime ? 'PRO навсегда' : 'PRO на месяц',
+      // У рублей минимальная единица — копейка, у Stars — звезда.
+      amount: currency === 'RUB' ? price * 100 : price
+    }]
   };
   if (!lifetime) request.subscription_period = SUB_PERIOD;
+  if (PROVIDER_TOKEN) request.provider_token = PROVIDER_TOKEN;
   const res = await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/createInvoiceLink', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

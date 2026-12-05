@@ -67,6 +67,7 @@ async function onPaid(chatId, payment) {
     plan: plan,
     until: plan === 'monthly' ? new Date(until).toISOString() : null,
     paid_at: new Date().toISOString(),
+    charge_id: payment.telegram_payment_charge_id || null,
     created_at: row.created_at || new Date().toISOString()
   });
 

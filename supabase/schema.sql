@@ -6,6 +6,7 @@ create table if not exists public.streak_users (
   plan text,                -- 'lifetime' | 'monthly'
   until timestamptz,        -- конец подписки; у «навсегда» пусто
   paid_at timestamptz,
+  charge_id text,           -- номер платежа в Stars: по нему делается возврат
   state jsonb,              -- привычки и заморозки (то, что лежит в приложении)
   state_at timestamptz,     -- когда прогресс менялся в последний раз
   last_ping date,           -- день, за который уже отправлено напоминание
@@ -14,6 +15,9 @@ create table if not exists public.streak_users (
 
 -- Доступ только у функций: у таблицы нет политик, ключ anon её не видит.
 alter table public.streak_users enable row level security;
+
+-- Для таблицы, созданной раньше без номера платежа: добавить столбец.
+alter table public.streak_users add column if not exists charge_id text;
 
 -- Напоминание по расписанию: включите расширения pg_cron и pg_net
 -- (Database → Extensions), затем выполните блок ниже, подставив свой адрес.

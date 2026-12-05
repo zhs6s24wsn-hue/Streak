@@ -5,7 +5,7 @@ window.APP_CONFIG = {
   // Полный адрес ручки (без него — демо и без синка).
   // Supabase: https://<проект>.supabase.co/functions/v1/pay
   // Свой сервер: https://ваш-бот/api/pay
-  apiUrl: '',
+  apiUrl: 'https://qihsphrudfcnkaaerrjj.supabase.co/functions/v1/pay',
   // Цена подписки PRO в Telegram Stars (в месяц).
   priceStars: 149,
   // Цена PRO навсегда: один платёж, без продлений.

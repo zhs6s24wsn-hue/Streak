@@ -8,8 +8,10 @@ window.APP_CONFIG = {
   apiUrl: 'https://qihsphrudfcnkaaerrjj.supabase.co/functions/v1/pay',
   // Цена подписки PRO в Telegram Stars (в месяц).
   priceStars: 149,
-  // Цена PRO навсегда: один платёж, без продлений.
+  // Цена PRO навсегда: одна оплата, без продлений.
   priceLifetimeStars: 1490,
+  // Как называется валюта на кнопке: 'Stars' или '₽' (если разовый платёж в рублях).
+  currencyName: 'Stars',
   // Сколько привычек доступно бесплатно.
   freeLimit: 3,
   // Заморозки серии в месяц: бесплатно и в PRO.

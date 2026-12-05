@@ -416,7 +416,7 @@
     button.disabled = !!state.pro;
     if (state.pro) button.textContent = 'PRO активен';
     else if (!cfg.apiUrl) button.textContent = 'Включить PRO (демо)';
-    else if (plan === 'lifetime') button.textContent = 'Купить навсегда · ' + cfg.priceLifetimeStars + ' Stars';
+    else if (plan === 'lifetime') button.textContent = 'Купить навсегда · ' + cfg.priceLifetimeStars + ' ' + (cfg.currencyName || 'Stars');
     else button.textContent = 'Подписка · ' + cfg.priceStars + ' Stars в месяц';
 
     el('pro-restore').hidden = !cfg.apiUrl || !!state.pro;

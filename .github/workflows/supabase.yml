@@ -75,7 +75,8 @@ jobs:
             "WEBHOOK_SECRET=$WEBHOOK_SECRET" \
             "CRON_SECRET=$WEBHOOK_SECRET" \
             "TZ=Europe/Moscow" \
-            --project-ref "$SUPABASE_PROJECT_REF"
+            --project-ref "$SUPABASE_PROJECT_REF" \
+            --yes
 
       - name: Функции
         run: npx --yes supabase@latest functions deploy --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt

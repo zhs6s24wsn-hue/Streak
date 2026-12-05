@@ -213,7 +213,7 @@ async function handleUpdate(update) {
     // Кнопки собираем по одной: пустая ссылка ломает всю клавиатуру.
     const buttons = [];
     if (WEBAPP_URL) buttons.push([{ text: 'Открыть «Стрик»', web_app: { url: WEBAPP_URL } }]);
-    if (SITE) buttons.push([{ text: 'Что умеет «Стрик»', url: SITE }]);
+    if (SITE) buttons.push([{ text: 'Что умеет «Стрик»', url: SITE + '/terms.html' }]);
 
     await tg('sendMessage', {
       chat_id: chatId,

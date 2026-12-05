@@ -209,13 +209,31 @@ async function handleUpdate(update) {
     return;
   }
 
-  if (command === 'start') {
+  if (command === 'start' || command === 'help' || command === 'привет') {
+    // Кнопки собираем по одной: пустая ссылка ломает всю клавиатуру.
+    const buttons = [];
+    if (WEBAPP_URL) buttons.push([{ text: 'Открыть «Стрик»', web_app: { url: WEBAPP_URL } }]);
+    if (SITE) buttons.push([{ text: 'Что умеет «Стрик»', url: SITE }]);
+
     await tg('sendMessage', {
       chat_id: chatId,
-      text: 'Привет! Я помню про твои привычки.\n\nКаждый день пришлю напоминание — отметить всё нужно 30 секунд.',
-      reply_markup: appButton('Открыть «Стрик»'),
+      text: [
+        'Привет! Это «Стрик» — трекер привычек на 30 секунд в день.',
+        '',
+        'Как это работает:',
+        '1. Добавьте одну привычку — чтение, вода или зарядка.',
+        '2. Отмечайте её одним тапом каждый день — серия растёт.',
+        '3. Пропустили вчера? Заморозьте серию, чтобы она не оборвалась.',
+        '',
+        'Бесплатно — до 3 привычек. PRO снимает лимит, даёт 3 заморозки в месяц',
+        'и своё время напоминаний. Оплата — в Telegram Stars.',
+        '',
+        'Нажмите кнопку ниже, чтобы начать.'
+      ].join('\n'),
+      reply_markup: buttons.length ? { inline_keyboard: buttons } : undefined,
       link_preview_options: { is_disabled: true }
     });
+    return;
   }
 
   return new Response('ok');

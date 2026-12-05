@@ -102,6 +102,12 @@ Pages не соберётся на бесплатном тарифе — тог�
 - **Свой сервер** — `bot/bot.mjs`: `node bot/bot.mjs` даёт `/api/pay` и напоминания по таймеру,
   но процесс должен жить постоянно, поэтому нужен хостинг с Node 18+ и публичным HTTPS.
 
+Всё остальное делает workflow [supabase.yml](.github/workflows/supabase.yml): по Run workflow
+он выполняет SQL (таблица и `charge_id`), ставит секреты функций, выкладывает функции, ставит вебхук,
+включает расписание и вписывает `apiUrl` в `config.js`. От вас — аккаунт Supabase, токен доступа,
+токен бота и четыре секрета GitHub (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `BOT_TOKEN`,
+`WEBHOOK_SECRET`).
+
 Оплата идёт по настоящей цене сразу. Первая покупка и есть проверка: если после неё PRO не появился,
 Stars возвращаются по `charge_id` из таблицы `streak_users` запросом `refundStarPayment`.
 Пока `apiUrl` пустой, кнопка включает PRO в демо-режиме и ничего не списывает.

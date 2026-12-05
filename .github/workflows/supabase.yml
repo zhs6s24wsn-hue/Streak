@@ -1,26 +1,132 @@
 name: Supabase
 
-# Выкладывает все три функции Supabase из supabase/functions при пуше.
-# Включить один раз: в Settings → Secrets → Actions добавить
-#   SUPABASE_ACCESS_TOKEN — токен с supabase.com/dashboard/account/tokens
-#   SUPABASE_PROJECT_REF  — Reference ID проекта (Settings → General)
+# Делает всё за один запуск: таблица, расписание, секреты функций, функции,
+# вебхук бота и адрес сервера в config.js.
+#
+# От вас нужны только четыре секрета в Settings → Secrets and variables → Actions:
+#   SUPABASE_ACCESS_TOKEN — supabase.com/dashboard/account/tokens (Generate new token)
+#   SUPABASE_PROJECT_REF  — Supabase → Settings → General → Reference ID
+#   BOT_TOKEN             — токен бота из @BotFather
+#   WEBHOOK_SECRET        — любые 30 символов, придумайте сами
 # Затем Actions → Supabase → Run workflow.
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
       - 'supabase/functions/**'
-  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
-  deploy:
+  setup:
     runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+      SITE: https://zhs6s24wsn-hue.github.io/Streak/
     steps:
       - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
-      - run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+
+      - name: Проверка секретов
+        run: |
+          missing=0
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF BOT_TOKEN WEBHOOK_SECRET; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Нет секрета $name — добавьте его в Settings → Secrets and variables → Actions"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Таблица и столбец для возврата
+        run: |
+          cat > /tmp/table.sql <<'SQL'
+          create table if not exists public.streak_users (
+            user_id bigint primary key,
+            plan text,
+            until timestamptz,
+            paid_at timestamptz,
+            charge_id text,
+            state jsonb,
+            state_at timestamptz,
+            last_ping date,
+            created_at timestamptz not null default now()
+          );
+          alter table public.streak_users enable row level security;
+          alter table public.streak_users add column if not exists charge_id text;
+          SQL
+          curl -fsS -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "$(jq -Rs '{query: .}' /tmp/table.sql)" > /dev/null
+          echo "Таблица streak_users на месте"
+
+      - name: Секреты функций
+        run: |
+          npx --yes supabase@latest secrets set \
+            "BOT_TOKEN=$BOT_TOKEN" \
+            "WEBAPP_URL=$SITE" \
+            "PRICE_LIFETIME=1490" \
+            "PRICE_MONTH=149" \
+            "WEBHOOK_SECRET=$WEBHOOK_SECRET" \
+            "CRON_SECRET=$WEBHOOK_SECRET" \
+            "TZ=Europe/Moscow" \
+            --project-ref "$SUPABASE_PROJECT_REF"
+
+      - name: Функции
+        run: npx --yes supabase@latest functions deploy --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt
+
+      - name: Вебхук бота
+        run: |
+          curl -fsS "https://api.telegram.org/bot$BOT_TOKEN/setWebhook" \
+            --get \
+            --data-urlencode "url=https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/telegram" \
+            --data-urlencode "secret_token=$WEBHOOK_SECRET" \
+            --data-urlencode 'allowed_updates=["message","pre_checkout_query"]'
+          echo
+          curl -fsS "https://api.telegram.org/bot$BOT_TOKEN/getWebhookInfo"
+
+      - name: Напоминание по расписанию
+        run: |
+          cat > /tmp/cron.sql <<SQL
+          create extension if not exists pg_cron;
+          create extension if not exists pg_net;
+          select cron.unschedule('streak-remind') where exists (select 1 from cron.job where jobname = 'streak-remind');
+          select cron.schedule('streak-remind', '0 6 * * *', \$\$
+            select net.http_post(
+              url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/remind',
+              headers := '{"content-type":"application/json","x-cron-secret":"$WEBHOOK_SECRET"}'::jsonb,
+              body := '{}'::jsonb
+            );
+          \$\$);
+          SQL
+          curl -fsS -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "$(jq -Rs '{query: .}' /tmp/cron.sql)" > /dev/null \
+            && echo "Расписание включено" \
+            || echo "::warning::Расписание не включилось — включите pg_cron и pg_net вручную (шаг 7)"
+
+      - name: Адрес сервера в config.js
+        run: |
+          node -e '
+            const fs = require("fs");
+            const url = "https://" + process.env.SUPABASE_PROJECT_REF + ".supabase.co/functions/v1/pay";
+            const text = fs.readFileSync("config.js", "utf8");
+            const next = text.replace(/apiUrl: .*,/, "apiUrl: \x27" + url + "\x27,");
+            fs.writeFileSync("config.js", next);
+            console.log("apiUrl = " + url);
+          '
+          if [ -n "$(git status --porcelain config.js)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add config.js
+            git commit -m "apiUrl: адрес сервера Supabase"
+            git push
+          else
+            echo "apiUrl уже прописан"
+          fi

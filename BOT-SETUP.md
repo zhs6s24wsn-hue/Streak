@@ -6,6 +6,23 @@
 Что понадобится: Telegram, аккаунт на [supabase.com](https://supabase.com) (бесплатный) и
 доступ к этому проекту в приложении.
 
+## Что делает workflow, а что вы
+
+Кнопка **Run workflow** в [.github/workflows/supabase.yml](../.github/workflows/supabase.yml) делает
+шаги 3–8 сама: выполняет SQL (таблица и `charge_id`), ставит секреты функций, выкладывает функции,
+ставит вебхук, включает расписание и вписывает `apiUrl` в `config.js`. От вас нужны только аккаунты
+и четыре секрета GitHub:
+
+| Секрет GitHub | Где взять |
+| --- | --- |
+| `SUPABASE_ACCESS_TOKEN` | [supabase.com/dashboard/account/tokens](https://supabase.com/dashboard/account/tokens) → Generate new token |
+| `SUPABASE_PROJECT_REF` | Supabase → Settings → General → Reference ID |
+| `BOT_TOKEN` | [@BotFather](https://t.me/BotFather) → `/newbot` (или токен уже созданного) |
+| `WEBHOOK_SECRET` | придумайте сами, 30 символов, например `streakHook7f3k9x2m8q4t6w1z5` |
+
+Порядок: Settings → Secrets and variables → Actions → New repository secret (четыре штуки) →
+Actions → **Supabase** → Run workflow. Шаги ниже можно читать как справку: вручную их делать не нужно.
+
 ## Шаг 1. Бот у @BotFather
 
 1. Откройте [@BotFather](https://t.me/BotFather) → `/newbot`.

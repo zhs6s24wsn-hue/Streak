@@ -204,4 +204,4 @@ async function handleUpdate(update) {
   }
 
   return new Response('ok');
-});
+}

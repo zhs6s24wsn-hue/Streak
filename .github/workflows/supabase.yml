@@ -58,6 +58,11 @@ jobs:
           );
           alter table public.streak_users enable row level security;
           alter table public.streak_users add column if not exists charge_id text;
+          create table if not exists public.streak_updates (
+            update_id bigint primary key,
+            at timestamptz not null default now()
+          );
+          alter table public.streak_updates enable row level security;
           SQL
           curl -fsS -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
@@ -97,6 +102,7 @@ jobs:
           create extension if not exists pg_cron;
           create extension if not exists pg_net;
           select cron.unschedule('streak-remind') where exists (select 1 from cron.job where jobname = 'streak-remind');
+          delete from public.streak_updates where at < now() - interval '2 days';
           select cron.schedule('streak-remind', '0 6 * * *', \$\$
             select net.http_post(
               url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/remind',

@@ -19,6 +19,15 @@ alter table public.streak_users enable row level security;
 -- Для таблицы, созданной раньше без номера платежа: добавить столбец.
 alter table public.streak_users add column if not exists charge_id text;
 
+-- Обработанные обновления бота: Telegram иногда присылает один апдейт дважды,
+-- и без этой таблицы бот отвечает по кругу.
+create table if not exists public.streak_updates (
+  update_id bigint primary key,
+  at timestamptz not null default now()
+);
+
+alter table public.streak_updates enable row level security;
+
 -- Напоминание по расписанию: включите расширения pg_cron и pg_net
 -- (Database → Extensions), затем выполните блок ниже, подставив свой адрес.
 --

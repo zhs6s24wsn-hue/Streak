@@ -82,6 +82,20 @@ async function onPaid(chatId, payment) {
   });
 }
 
+// Один и тот же апдейт Telegram может прислать несколько раз: отмечаем
+// обработанные, чтобы бот не отвечал по кругу.
+async function seen(updateId) {
+  if (!updateId) return false;
+  const res = await fetch(SUPABASE_URL + '/rest/v1/streak_updates', {
+    method: 'POST',
+    headers: Object.assign({ prefer: 'resolution=ignore-duplicates,return=representation' }, headers()),
+    body: JSON.stringify({ update_id: updateId })
+  });
+  if (!res.ok) return false;
+  const rows = await res.json().catch(() => []);
+  return Array.isArray(rows) && rows.length === 0;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('ok');
   if (WEBHOOK_SECRET && req.headers.get('x-telegram-bot-api-secret-token') !== WEBHOOK_SECRET) {
@@ -95,6 +109,18 @@ Deno.serve(async (req) => {
     return new Response('ok');
   }
 
+  // Всегда отвечаем ok: иначе Telegram повторяет апдейт, и бот отвечает по кругу.
+  try {
+    if (!(await seen(update.update_id))) await handleUpdate(update);
+  } catch (err) {
+    console.error('update:', err && err.message ? err.message : err);
+  }
+
+  return new Response('ok');
+});
+
+// Что делать с апдейтом: оплата и команды.
+async function handleUpdate(update) {
   if (update.pre_checkout_query) {
     const query = update.pre_checkout_query;
     const known = /^pro:(lifetime|monthly):\d+:/.test(String(query.invoice_payload || ''));
@@ -123,12 +149,12 @@ Deno.serve(async (req) => {
   if (command === '/stars' || command === '/баланс') {
     const answer = await tg('getMyStarBalance', {});
     const amount = answer && answer.ok ? answer.result : null;
-    const text = amount && typeof amount.amount === 'number'
+    const reply = amount && typeof amount.amount === 'number'
       ? 'Stars у бота: ' + amount.amount + (amount.nanostar_amount ? '.' + amount.nanostar_amount : '') + '. Это ещё не рубли: вывод идёт через Fragment в TON.'
       : 'Не удалось узнать баланс: ' + ((answer && answer.description) || 'нет ответа от Telegram');
     await tg('sendMessage', {
       chat_id: chatId,
-      text: text,
+      text: reply,
       link_preview_options: { is_disabled: true }
     });
     return;

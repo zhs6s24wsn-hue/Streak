@@ -31,6 +31,8 @@
   const TABS = ['today', 'stats', 'settings'];
   const THEMES = ['auto', 'light', 'dark'];
   const PLANS = ['lifetime', 'monthly'];
+  // Версия приветствия: если она выросла, приветствие покажется снова, даже тем, кто его видел.
+  const WELCOME = 2;
   const WEEK = 7;
   const MONTH = 30;
   const NOTE_MAX = 140;
@@ -61,6 +63,8 @@
       .map((h) => Object.assign({ weekly: 0, wdays: [], frozen: {}, notes: {}, remindAt: '' }, h));
     // Приветствие не показываем тем, у кого уже есть привычки.
     if (saved.onboarded === undefined) saved.onboarded = saved.habits.length > 0;
+    // Но после обновления приветствия показываем его всем ещё раз.
+    if (Number(saved.welcomeVersion || 0) < WELCOME) saved.onboarded = false;
     return saved;
   }
 
@@ -778,6 +782,7 @@
 
   function closeWelcome() {
     state.onboarded = true;
+    state.welcomeVersion = WELCOME;
     save();
     el('welcome').hidden = true;
     haptic('pick');

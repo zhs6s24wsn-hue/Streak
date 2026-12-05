@@ -893,7 +893,8 @@
       state.ref = { id: match[1], at: Date.now() };
       save();
     }
-    if (new URLSearchParams(location.search).get('pro') === '1') state.pro = true;
+    // Демо-PRO по ссылке работает только без сервера: с сервером статус берём у него.
+    if (!cfg.apiUrl && new URLSearchParams(location.search).get('pro') === '1') state.pro = true;
   }
 
   function bind() {

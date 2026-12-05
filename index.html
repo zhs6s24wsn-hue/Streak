@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ru" data-scheme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7">
+<meta name="description" content="Стрик — трекер привычек для Telegram: 30 секунд в день и серии, которые не хочется терять.">
+<title>Стрик — трекер привычек</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="splash" id="splash" aria-hidden="true">
+  <div class="splash-inner">
+    <svg class="splash-logo" viewBox="0 0 120 120">
+      <circle class="s-ring" cx="60" cy="60" r="50"/>
+      <path class="s-check" d="M38 62l15 15 30-32"/>
+    </svg>
+    <p class="splash-name">Streak</p>
+    <p class="splash-sub">Трекер привычек</p>
+  </div>
+</div>
+<div class="app">
+  <section class="panel" id="tab-today" data-panel="today">
+    <header class="top">
+      <div class="top-row">
+        <div>
+          <p class="date" id="date">—</p>
+          <h1 class="title">Сегодня</h1>
+        </div>
+        <button class="icon-btn" id="share" type="button" aria-label="Пригласить друга">
+          <span aria-hidden="true">↗</span>
+        </button>
+      </div>
+
+      <div class="ring-row">
+        <div class="ring" id="ring">
+          <div class="ring-in">
+            <strong id="ring-num">0/0</strong>
+            <span>выполнено</span>
+          </div>
+        </div>
+        <div class="ring-side">
+          <p class="best" id="best">—</p>
+          <p class="pro-line" id="pro-line">—</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <ul class="list" id="list"></ul>
+      <div class="empty" id="empty" hidden>
+        <p class="empty-emoji" aria-hidden="true">🌱</p>
+        <p class="empty-title">Пока ни одной привычки</p>
+        <p class="hint">Выберите одну — чтение, вода, зарядка. Отмечайте каждый день, бот напомнит.</p>
+      </div>
+      <div class="add-wrap">
+        <button class="primary" id="add" type="button">Добавить привычку</button>
+      </div>
+    </main>
+  </section>
+
+  <section class="panel" id="tab-stats" data-panel="stats" hidden>
+    <header class="top">
+      <div>
+        <p class="date">Последние 30 дней</p>
+        <h1 class="title">Статистика</h1>
+      </div>
+    </header>
+
+    <div class="stat-grid">
+      <div class="stat"><span class="stat-v" id="st-today">0%</span><span class="stat-l">выполнено сегодня</span></div>
+      <div class="stat"><span class="stat-v" id="st-week">0%</span><span class="stat-l">за 7 дней</span></div>
+      <div class="stat"><span class="stat-v" id="st-total">0</span><span class="stat-l">отметок всего</span></div>
+      <div class="stat"><span class="stat-v" id="st-best">0</span><span class="stat-l">лучшая серия</span></div>
+    </div>
+
+    <h2 class="section-title">Итоги недели</h2>
+    <div class="recap">
+      <img id="recap-img" alt="Итоги недели" hidden>
+      <button class="primary" id="recap-share" type="button">Поделиться картинкой</button>
+    </div>
+
+    <h2 class="section-title">Календарь</h2>
+    <div class="heat" id="heat"></div>
+
+    <h2 class="section-title">По привычкам</h2>
+    <ul class="rows" id="rows"></ul>
+    <p class="hint empty-inline" id="stats-empty" hidden>Добавьте привычку и отметьте её — здесь появится статистика.</p>
+  </section>
+
+  <section class="panel" id="tab-settings" data-panel="settings" hidden>
+    <header class="top">
+      <div>
+        <p class="date">Приложение</p>
+        <h1 class="title">Настройки</h1>
+      </div>
+    </header>
+
+    <h2 class="section-title">Тема</h2>
+    <div class="seg" id="theme-seg" role="radiogroup" aria-label="Тема">
+      <button type="button" data-theme="auto" role="radio" aria-checked="true">Авто</button>
+      <button type="button" data-theme="light" role="radio" aria-checked="false">Светлая</button>
+      <button type="button" data-theme="dark" role="radio" aria-checked="false">Тёмная</button>
+    </div>
+
+    <h2 class="section-title">Аккаунт</h2>
+    <ul class="menu">
+      <li><button class="menu-item" id="menu-help" type="button"><span>Как пользоваться</span><span class="menu-val" aria-hidden="true">›</span></button></li>
+      <li><button class="menu-item" id="menu-pro" type="button"><span>Подписка PRO</span><span class="menu-val" id="menu-pro-val">—</span></button></li>
+      <li><button class="menu-item" id="menu-invite" type="button"><span>Пригласить друга</span><span class="menu-val" aria-hidden="true">›</span></button></li>
+      <li><button class="menu-item danger" id="menu-reset" type="button"><span>Удалить все данные</span></button></li>
+    </ul>
+    <p class="hint fine">Напоминания приходят от бота в час, который задан на сервере.</p>
+  </section>
+</div>
+
+<nav class="tabbar" aria-label="Разделы">
+  <button class="tab is-active" type="button" data-tab="today" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>
+    <span>Сегодня</span>
+  </button>
+  <button class="tab" type="button" data-tab="stats">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M3 20h18"/></svg>
+    <span>Статистика</span>
+  </button>
+  <button class="tab" type="button" data-tab="settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+    <span>Настройки</span>
+  </button>
+</nav>
+
+<div class="sheet" id="sheet-add" hidden role="dialog" aria-modal="true" aria-label="Новая привычка">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <h2>Новая привычка</h2>
+      <button class="icon-btn ghost" type="button" data-close aria-label="Закрыть">×</button>
+    </div>
+    <label class="field">
+      <span class="field-label">Название</span>
+      <input id="habit-name" type="text" maxlength="40" placeholder="20 минут чтения" autocomplete="off" enterkeyhint="done">
+    </label>
+    <div class="field">
+      <span class="field-label">Иконка</span>
+      <div class="chips" id="emoji-chips"></div>
+    </div>
+    <div class="field">
+      <span class="field-label">Цель</span>
+      <div class="chips" id="goal-chips"></div>
+    </div>
+    <div class="field">
+      <span class="field-label">Дни недели (если не выбрано — каждый день)</span>
+      <div class="chips" id="day-chips"></div>
+    </div>
+    <div class="field">
+      <span class="field-label">Цвет</span>
+      <div class="chips" id="color-chips"></div>
+    </div>
+    <button class="primary" id="save" type="button">Сохранить</button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet-habit" hidden role="dialog" aria-modal="true" aria-label="Привычка">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <h2 id="hb-title">Привычка</h2>
+      <button class="icon-btn ghost" type="button" data-close aria-label="Закрыть">×</button>
+    </div>
+    <p class="hint" id="hb-goal">—</p>
+    <label class="field">
+      <span class="field-label">Заметка за сегодня</span>
+      <textarea id="hb-note" maxlength="140" placeholder="Как прошёл день?"></textarea>
+    </label>
+    <label class="field">
+      <span class="field-label">Напоминание в своё время <span class="pro-tag" id="hb-pro-tag">PRO</span></span>
+      <input id="hb-time" type="time">
+      <span class="fine" id="hb-remind-hint">—</span>
+    </label>
+    <button class="ghost-btn" id="hb-freeze" type="button" hidden>Заморозить вчера</button>
+    <button class="primary" id="hb-save" type="button">Сохранить</button>
+  </div>
+</div>
+
+<div class="sheet" id="paywall" hidden role="dialog" aria-modal="true" aria-label="Подписка PRO">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <h2>PRO</h2>
+      <button class="icon-btn ghost" type="button" data-close aria-label="Закрыть">×</button>
+    </div>
+    <p class="hint" id="paywall-lead">В бесплатной версии — 3 привычки. PRO снимает лимит.</p>
+    <div class="seg seg-plans" id="plan-seg" role="radiogroup" aria-label="Тариф">
+      <button type="button" data-plan="lifetime" role="radio" aria-checked="true">Навсегда</button>
+      <button type="button" data-plan="monthly" role="radio" aria-checked="false">В месяц</button>
+    </div>
+    <ul class="benefits">
+      <li>Неограниченное число привычек</li>
+      <li>3 заморозки серии в месяц (бесплатно — 1)</li>
+      <li>Напоминания в своё время для каждой привычки</li>
+      <li id="plan-extra">Один платёж — PRO остаётся навсегда</li>
+    </ul>
+    <button class="primary" id="pro-buy" type="button">Купить навсегда</button>
+    <button class="ghost-btn" id="pro-restore" type="button">Восстановить покупку</button>
+    <p class="fine" id="price-note">—</p>
+  </div>
+</div>
+
+<div class="welcome" id="welcome" hidden role="dialog" aria-modal="true" aria-label="Знакомство с приложением">
+  <button class="welcome-skip" id="welcome-skip" type="button">Пропустить</button>
+  <div class="welcome-track" id="welcome-track">
+    <section class="welcome-slide">
+      <div class="welcome-art" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>
+      </div>
+      <h2 class="welcome-title">Привычки в один тап</h2>
+      <p class="welcome-text">Стрик помогает делать полезное каждый день. Отметьте привычку кружком, и серия растёт.</p>
+    </section>
+    <section class="welcome-slide">
+      <div class="welcome-art" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/></svg>
+      </div>
+      <h2 class="welcome-title">Серии и заморозки</h2>
+      <p class="welcome-text">Пропустили вчера? Заморозьте серию, чтобы она не оборвалась. Бесплатно — <span id="wl-freeze">1</span> в месяц.</p>
+    </section>
+    <section class="welcome-slide">
+      <div class="welcome-art" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M3 20h18"/></svg>
+      </div>
+      <h2 class="welcome-title">Прогресс видно</h2>
+      <p class="welcome-text">Статистика, календарь и картинка итогов недели, которой можно поделиться. Бесплатно — до <span id="wl-limit">3</span> привычек, PRO снимает лимит.</p>
+    </section>
+  </div>
+  <div class="welcome-foot">
+    <div class="welcome-dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+    <button class="primary" id="welcome-next" type="button">Далее</button>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

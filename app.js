@@ -1,0 +1,1082 @@
+/* Стрик — трекер привычек для Telegram. Без сборки и без зависимостей. */
+(() => {
+  'use strict';
+
+  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  const cfg = Object.assign({ botUsername: '', apiUrl: '', priceStars: 149, priceLifetimeStars: 1490, freeLimit: 3, freezeFree: 1, freezePro: 3 }, window.APP_CONFIG || {});
+  const STORE = 'streak.v1';
+  const ICONS = {
+    book: '<path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2z"/><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/>',
+    drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+    run: '<circle cx="13" cy="4" r="2"/><path d="M7 21l3-5 3-2 2-4 3 1"/><path d="M9 11l-2 3"/>',
+    meditate: '<circle cx="12" cy="5" r="2"/><path d="M12 9v3"/><path d="M6 14c2-2 4-3 6-3s4 1 6 3"/><path d="M9 20l3-5 3 5"/>',
+    moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+    leaf: '<path d="M5 19C5 10 10 5 20 4c0 10-5 15-15 15z"/><path d="M5 19l8-8"/>',
+    dumbbell: '<path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>'
+  };
+  const ICON_KEYS = Object.keys(ICONS);
+  const COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#14b8a6'];
+  const GOALS = [
+    { value: 0, label: 'Каждый день' },
+    { value: 5, label: '5 раз в неделю' },
+    { value: 3, label: '3 раза в неделю' }
+  ];
+  const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const WEEKDAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+  const WEEK_LETTERS = ['В', 'П', 'В', 'С', 'Ч', 'П', 'С'];
+  const WDAY_LABELS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+  const WDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+  const SHEETS = ['sheet-add', 'sheet-habit', 'paywall'];
+  const TABS = ['today', 'stats', 'settings'];
+  const THEMES = ['auto', 'light', 'dark'];
+  const PLANS = ['lifetime', 'monthly'];
+  const WEEK = 7;
+  const MONTH = 30;
+  const NOTE_MAX = 140;
+
+  const el = (id) => document.getElementById(id);
+
+  let state = loadState();
+  const form = { icon: 'book', color: COLORS[0], weekly: 0, wdays: [] };
+  let undone = null;
+  let toastTimer = 0;
+  let tab = 'today';
+  let editingId = null;
+  let plan = 'lifetime';
+  let burstId = '';
+  let recapUrl = '';
+
+  /* ---------- состояние ---------- */
+  function loadState() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (err) { saved = null; }
+    if (!saved || typeof saved !== 'object' || !Array.isArray(saved.habits)) {
+      saved = { habits: [], pro: false, proPlan: '', proUntil: 0, ref: null, theme: 'auto', freezes: { m: '', n: 0 }, createdAt: Date.now() };
+    }
+    if (THEMES.indexOf(saved.theme) < 0) saved.theme = 'auto';
+    if (!saved.freezes || typeof saved.freezes !== 'object') saved.freezes = { m: '', n: 0 };
+    saved.habits = saved.habits
+      .filter((h) => h && typeof h.id === 'string' && typeof h.name === 'string' && h.days && typeof h.days === 'object')
+      .map((h) => Object.assign({ weekly: 0, wdays: [], frozen: {}, notes: {}, remindAt: '' }, h));
+    // Приветствие не показываем тем, у кого уже есть привычки.
+    if (saved.onboarded === undefined) saved.onboarded = saved.habits.length > 0;
+    return saved;
+  }
+
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (err) { /* приватный режим */ }
+  }
+
+  function findHabit(id) {
+    return state.habits.find((h) => h.id === id) || null;
+  }
+
+  /* ---------- заморозки ---------- */
+  function monthKey(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  function freezesLeft() {
+    const used = state.freezes.m === monthKey(new Date()) ? state.freezes.n : 0;
+    return Math.max(0, (state.pro ? cfg.freezePro : cfg.freezeFree) - used);
+  }
+
+  // Заморозить можно только вчера: пропуск, который обрывает серию, но за которым она была.
+  function canFreeze(habit) {
+    if (habit.weekly) return false;
+    const yesterday = shift(new Date(), -1);
+    return dueOn(habit, yesterday) && !credited(habit, yesterday) && credited(habit, prevDue(habit, yesterday));
+  }
+
+  /* ---------- даты и серии ---------- */
+  function keyOf(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function parseKey(key) {
+    const parts = key.split('-').map(Number);
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+  }
+
+  function shift(d, days) {
+    const copy = new Date(d.getTime());
+    copy.setDate(copy.getDate() + days);
+    return copy;
+  }
+
+  // Отметка в этот день (без заморозки).
+  function isDone(habit, d) {
+    return !!habit.days[keyOf(d)];
+  }
+
+  // Отметка или заморозка: то, что не даёт серии прерваться.
+  function credited(habit, d) {
+    const key = keyOf(d);
+    return !!(habit.days[key] || habit.frozen[key]);
+  }
+
+  function weekCount(habit, d) {
+    const start = shift(d, -((d.getDay() + 6) % 7));
+    let n = 0;
+    for (let i = 0; i < 7; i += 1) {
+      if (isDone(habit, shift(start, i))) n += 1;
+    }
+    return n;
+  }
+
+  // Выполнена ли цель: в день для ежедневной привычки, в неделю для недельной.
+  function goalMet(habit, d) {
+    return habit.weekly ? weekCount(habit, d) >= habit.weekly : credited(habit, d);
+  }
+
+  function createdKey(habit) {
+    return keyOf(new Date(habit.createdAt));
+  }
+
+  // Ближайший предыдущий день по плану (для недельных привычек — неделя назад).
+  function prevDue(habit, d) {
+    let cur = shift(d, habit.weekly ? -7 : -1);
+    for (let i = 0; i < 7 && !dueOn(habit, cur); i += 1) cur = shift(cur, -1);
+    return cur;
+  }
+
+  // Выполняется ли привычка в этот день (пустой список дней — каждый день).
+  function dueOn(habit, d) {
+    return !habit.wdays.length || habit.wdays.indexOf(d.getDay()) >= 0;
+  }
+
+  function scheduleLabel(habit) {
+    return WDAY_ORDER.filter((i) => habit.wdays.indexOf(i) >= 0).map((i) => WDAY_LABELS[i]).join(', ');
+  }
+
+  function streakOf(habit) {
+    let cur = new Date();
+    let n = 0;
+    if (!goalMet(habit, cur)) cur = prevDue(habit, cur);
+    if (!goalMet(habit, cur)) return 0;
+    while (goalMet(habit, cur)) {
+      n += 1;
+      cur = prevDue(habit, cur);
+    }
+    return n;
+  }
+
+  function longestStreak(habit) {
+    const keys = Object.keys(habit.days).concat(Object.keys(habit.frozen)).sort();
+    if (!keys.length) return 0;
+    const step = habit.weekly ? 7 : 1;
+    const today = keyOf(new Date());
+    let cur = parseKey(keys[0]);
+    let run = 0;
+    let best = 0;
+    while (keyOf(cur) <= today) {
+      if (dueOn(habit, cur)) {
+        if (goalMet(habit, cur)) {
+          run += 1;
+          if (run > best) best = run;
+        } else {
+          run = 0;
+        }
+      }
+      cur = shift(cur, step);
+    }
+    return best;
+  }
+
+  // Сколько привычек существовало в этот день и сколько из них отмечено.
+  function dayStats(d) {
+    const key = keyOf(d);
+    const active = state.habits.filter((h) => createdKey(h) <= key && dueOn(h, d));
+    return { total: active.length, done: active.filter((h) => isDone(h, d)).length };
+  }
+
+  function percentOver(days) {
+    const now = new Date();
+    let total = 0;
+    let done = 0;
+    for (let i = 0; i < days; i += 1) {
+      const s = dayStats(shift(now, -i));
+      total += s.total;
+      done += s.done;
+    }
+    return total ? Math.round((done / total) * 100) : 0;
+  }
+
+  function habitPercent(habit, days) {
+    const now = new Date();
+    const step = habit.weekly ? 7 : 1;
+    let active = 0;
+    let done = 0;
+    for (let i = 0; i < days; i += step) {
+      const d = shift(now, -i);
+      if (keyOf(d) < createdKey(habit)) break;
+      if (!dueOn(habit, d)) continue;
+      active += 1;
+      if (goalMet(habit, d)) done += 1;
+    }
+    return active ? Math.round((done / active) * 100) : 0;
+  }
+
+  function topStreak() {
+    let top = { n: 0, habit: null };
+    state.habits.forEach((h) => {
+      const n = longestStreak(h);
+      if (n > top.n) top = { n: n, habit: h };
+    });
+    return top;
+  }
+
+  function goalLabel(value) {
+    const goal = GOALS.find((g) => g.value === value);
+    return goal ? goal.label : '';
+  }
+
+  function plural(n, one, few, many) {
+    const m10 = n % 10;
+    const m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return one;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return few;
+    return many;
+  }
+
+  function unitOf(habit, n) {
+    return habit.weekly ? plural(n, 'неделя', 'недели', 'недель') : plural(n, 'день', 'дня', 'дней');
+  }
+
+  function esc(text) {
+    return String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+
+  function cap(text) {
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  function iconSvg(key) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[key] + '</svg>';
+  }
+
+  // Иконка привычки: из набора SVG; у старых привычек — эмодзи, которое они получили при создании.
+  function iconMarkup(habit) {
+    const style = ' style="--c:' + habit.color + '"';
+    if (Object.prototype.hasOwnProperty.call(ICONS, habit.icon)) return '<span class="ico"' + style + '>' + iconSvg(habit.icon) + '</span>';
+    return '<span class="ico ico-emoji"' + style + '>' + esc(habit.emoji || '•') + '</span>';
+  }
+
+  /* ---------- отрисовка ---------- */
+  function canAdd() {
+    return state.pro || state.habits.length < cfg.freeLimit;
+  }
+
+  function bestLine() {
+    if (!state.habits.length) return 'Начните с одной привычки';
+    let best = null;
+    let bestN = 0;
+    state.habits.forEach((h) => {
+      const n = streakOf(h);
+      if (n > bestN) { bestN = n; best = h; }
+    });
+    return best ? 'Лучшая серия: ' + bestN + ' ' + unitOf(best, bestN) : 'Серия начнётся сегодня';
+  }
+
+  function habitHtml(habit) {
+    const now = new Date();
+    const due = dueOn(habit, now);
+    const done = isDone(habit, now);
+    const streak = streakOf(habit);
+    let dots = '';
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = shift(now, -i);
+      dots += '<i class="wd' + (isDone(habit, d) ? ' on' : '') + (i === 0 ? ' now' : '') + '">' + WEEK_LETTERS[d.getDay()] + '</i>';
+    }
+    let streakText = 'серии нет';
+    if (!due) streakText = 'по плану: ' + scheduleLabel(habit);
+    else if (streak) streakText = '🔥 ' + streak + ' ' + unitOf(habit, streak);
+    const weekText = habit.weekly ? '<span class="streak">неделя ' + weekCount(habit, now) + '/' + habit.weekly + '</span>' : '';
+    const timeText = habit.remindAt ? '<span class="streak">⏰ ' + habit.remindAt + '</span>' : '';
+    const note = habit.notes[keyOf(now)];
+    return '<li class="habit' + (done ? ' is-done' : '') + (due ? '' : ' is-rest') + '" style="--c:' + habit.color + '">' +
+      '<div class="body" data-open="' + habit.id + '">' +
+        iconMarkup(habit) +
+        '<div class="info">' +
+        '<p class="name">' + esc(habit.name) + '</p>' +
+        '<div class="meta">' +
+          '<span class="streak">' + streakText + '</span>' +
+          weekText + timeText +
+          '<span class="dots">' + dots + '</span>' +
+        '</div>' +
+        (note ? '<p class="note">' + esc(note) + '</p>' : '') +
+        '</div>' +
+      '</div>' +
+      '<button class="check' + (done && habit.id === burstId ? ' burst' : '') + '" type="button" data-toggle="' + habit.id + '"' + (due ? '' : ' disabled') + ' aria-label="Отметить привычку">' + (done ? '✓' : '') + '</button>' +
+      '<button class="del" type="button" data-del="' + habit.id + '" aria-label="Удалить привычку">×</button>' +
+      '</li>';
+  }
+
+  function renderToday() {
+    const now = new Date();
+    el('date').textContent = cap(WEEKDAYS[now.getDay()]) + ', ' + now.getDate() + ' ' + MONTHS[now.getMonth()];
+
+    const total = state.habits.length;
+    const planned = state.habits.filter((h) => dueOn(h, now));
+    const done = planned.filter((h) => isDone(h, now)).length;
+    const percent = planned.length ? Math.round((done / planned.length) * 100) : 0;
+
+    el('ring').style.setProperty('--p', String(percent));
+    el('ring-num').textContent = done + '/' + planned.length;
+    el('best').textContent = bestLine();
+    el('pro-line').textContent = state.pro
+      ? 'PRO активен · привычек: ' + total
+      : 'Бесплатно: ' + Math.min(total, cfg.freeLimit) + ' из ' + cfg.freeLimit;
+
+    el('list').innerHTML = state.habits.map(habitHtml).join('');
+    el('empty').hidden = total > 0;
+    el('add').textContent = canAdd() ? 'Добавить привычку' : 'Добавить ещё — PRO';
+  }
+
+  function renderStats() {
+    const now = new Date();
+    el('stats-empty').hidden = state.habits.length > 0;
+    el('st-today').textContent = percentOver(1) + '%';
+    el('st-week').textContent = percentOver(WEEK) + '%';
+    el('st-total').textContent = String(state.habits.reduce((n, h) => n + Object.keys(h.days).length, 0));
+    const top = topStreak();
+    el('st-best').textContent = top.n + ' ' + (top.habit ? unitOf(top.habit, top.n) : 'дней');
+
+    let cells = '';
+    for (let i = MONTH - 1; i >= 0; i -= 1) {
+      const d = shift(now, -i);
+      const s = dayStats(d);
+      let level = 'na';
+      if (s.total) {
+        const r = s.done / s.total;
+        if (r === 0) level = 'l0';
+        else if (r >= 1) level = 'l4';
+        else if (r > 0.66) level = 'l3';
+        else if (r > 0.33) level = 'l2';
+        else level = 'l1';
+      }
+      cells += '<i class="' + level + (i === 0 ? ' now' : '') + '" title="' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ': ' + s.done + ' из ' + s.total + '"></i>';
+    }
+    el('heat').innerHTML = cells;
+
+    el('rows').innerHTML = state.habits.map((h) => {
+      const pct = habitPercent(h, MONTH);
+      const cur = streakOf(h);
+      const rec = longestStreak(h);
+      return '<li class="row" style="--c:' + h.color + '">' +
+        '<div class="row-head"><span class="row-title">' + iconMarkup(h) + esc(h.name) + '</span><span>' + pct + '%</span></div>' +
+        '<div class="bar"><i style="--w:' + pct + '%"></i></div>' +
+        '<p class="row-foot">Сейчас: ' + cur + ' · рекорд: ' + rec + ' ' + unitOf(h, rec) + '</p>' +
+        '</li>';
+    }).join('');
+  }
+
+  function renderSettings() {
+    const current = state.theme || 'auto';
+    document.querySelectorAll('[data-theme]').forEach((b) => {
+      const on = b.getAttribute('data-theme') === current;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+    el('menu-pro-val').textContent = state.pro
+      ? 'Активна ' + (state.proUntil ? 'до ' + dayLabel(Number(state.proUntil)) : 'навсегда')
+      : 'Не подключена';
+    renderPlans();
+  }
+
+  // Дата покупки на месяц: 12 марта.
+  function dayLabel(ms) {
+    const d = new Date(ms);
+    return d.getDate() + ' ' + MONTHS[d.getMonth()];
+  }
+
+  function renderPlans() {
+    document.querySelectorAll('#plan-seg [data-plan]').forEach((button) => {
+      const on = button.getAttribute('data-plan') === plan;
+      button.classList.toggle('on', on);
+      button.setAttribute('aria-checked', String(on));
+    });
+
+    el('plan-extra').textContent = plan === 'lifetime'
+      ? 'Один платёж — PRO остаётся навсегда, без продлений'
+      : 'Продлевается каждый месяц, отменить можно в любой момент';
+
+    const button = el('pro-buy');
+    button.disabled = !!state.pro;
+    if (state.pro) button.textContent = 'PRO активен';
+    else if (!cfg.apiUrl) button.textContent = 'Включить PRO (демо)';
+    else if (plan === 'lifetime') button.textContent = 'Купить навсегда · ' + cfg.priceLifetimeStars + ' Stars';
+    else button.textContent = 'Подписка · ' + cfg.priceStars + ' Stars в месяц';
+
+    el('pro-restore').hidden = !cfg.apiUrl || !!state.pro;
+    el('price-note').textContent = cfg.apiUrl
+      ? 'Оплата через Telegram Stars. Правила возврата — по правилам Telegram.'
+      : 'Демо: ничего не списывается. Настоящую оплату включает бот — впишите его адрес в config.js → apiUrl (см. README).';
+  }
+
+  function render() {
+    renderToday();
+    renderStats();
+    renderSettings();
+  }
+
+  function renderChips() {
+    el('emoji-chips').innerHTML = ICON_KEYS.map((key) =>
+      '<button type="button" class="chip chip-icon' + (key === form.icon ? ' on' : '') + '" data-icon="' + key + '" aria-label="Иконка">' + iconSvg(key) + '</button>'
+    ).join('');
+    el('goal-chips').innerHTML = GOALS.map((g) =>
+      '<button type="button" class="chip chip-text' + (!form.wdays.length && g.value === form.weekly ? ' on' : '') + '" data-goal="' + g.value + '">' + g.label + '</button>'
+    ).join('');
+    el('day-chips').innerHTML = WDAY_ORDER.map((i) =>
+      '<button type="button" class="chip chip-text' + (form.wdays.indexOf(i) >= 0 ? ' on' : '') + '" data-wday="' + i + '">' + WDAY_LABELS[i] + '</button>'
+    ).join('');
+    el('color-chips').innerHTML = COLORS.map((color) =>
+      '<button type="button" class="chip chip-color' + (color === form.color ? ' on' : '') + '" data-color="' + color + '" style="--c:' + color + '" aria-label="Цвет"></button>'
+    ).join('');
+  }
+
+  /* ---------- действия ---------- */
+  function toggle(id) {
+    const habit = findHabit(id);
+    if (!habit || !dueOn(habit, new Date())) return;
+    const key = keyOf(new Date());
+    const wasDone = !!habit.days[key];
+    if (wasDone) delete habit.days[key]; else habit.days[key] = 1;
+    save();
+    burstId = wasDone ? '' : id;
+    render();
+    burstId = '';
+    haptic(wasDone ? 'undo' : 'done');
+    if (!wasDone) {
+      const streak = streakOf(habit);
+      toast(streak > 1 ? 'Серия: ' + streak + ' ' + unitOf(habit, streak) + ' подряд' : 'Отлично, первый шаг!');
+    }
+  }
+
+  function removeHabit(id) {
+    const index = state.habits.findIndex((h) => h.id === id);
+    if (index < 0) return;
+    undone = { habit: state.habits[index], index: index };
+    state.habits.splice(index, 1);
+    save();
+    render();
+    haptic('warn');
+    toast('Привычка удалена', 'Отменить', () => {
+      if (!undone) return;
+      state.habits.splice(Math.min(undone.index, state.habits.length), 0, undone.habit);
+      undone = null;
+      save();
+      render();
+    });
+  }
+
+  function resetData() {
+    const go = () => {
+      state.habits = [];
+      undone = null;
+      save();
+      render();
+      haptic('bad');
+      toast('Данные удалены');
+    };
+    const message = 'Удалить все привычки и историю отметок? Это нельзя отменить.';
+    if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(message, (ok) => { if (ok) go(); });
+    else if (window.confirm(message)) go();
+  }
+
+  function setTheme(name) {
+    if (THEMES.indexOf(name) < 0 || state.theme === name) return;
+    state.theme = name;
+    save();
+    applyScheme();
+    renderSettings();
+    haptic('pick');
+  }
+
+  function addHabit() {
+    const input = el('habit-name');
+    const name = input.value.trim();
+    if (!name) { input.focus(); toast('Введите название'); return; }
+    state.habits.push({
+      id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name: name.slice(0, 40),
+      icon: form.icon,
+      color: form.color,
+      weekly: form.wdays.length ? 0 : form.weekly,
+      wdays: form.wdays.slice().sort(),
+      days: {},
+      frozen: {},
+      notes: {},
+      remindAt: '',
+      createdAt: Date.now()
+    });
+    input.value = '';
+    save();
+    render();
+    closeSheets();
+    haptic('done');
+    toast('Привычка добавлена');
+  }
+
+  /* ---------- шторка привычки ---------- */
+  function openHabit(id) {
+    const habit = findHabit(id);
+    if (!habit) return;
+    editingId = id;
+    el('hb-note').value = habit.notes[keyOf(new Date())] || '';
+    el('hb-time').value = habit.remindAt || '';
+    el('hb-time').disabled = !state.pro;
+    el('hb-pro-tag').hidden = state.pro;
+    el('hb-remind-hint').textContent = state.pro
+      ? 'Время сохраняется на устройстве. Отправку в это время включит сервер.'
+      : 'Напоминание в своё время доступно в PRO.';
+    renderHabitSheet();
+    openSheet('sheet-habit');
+  }
+
+  function renderHabitSheet() {
+    const habit = findHabit(editingId);
+    if (!habit) return;
+    const now = new Date();
+    const streak = streakOf(habit);
+    el('hb-title').innerHTML = iconMarkup(habit) + '<span>' + esc(habit.name) + '</span>';
+    el('hb-goal').textContent = habit.weekly
+      ? goalLabel(habit.weekly) + ' · на этой неделе ' + weekCount(habit, now) + ' из ' + habit.weekly
+      : (habit.wdays.length ? 'По плану: ' + scheduleLabel(habit) : 'Каждый день') + ' · серия ' + streak + ' ' + unitOf(habit, streak);
+
+    const yesterday = shift(now, -1);
+    const atRisk = canFreeze(habit) && !credited(habit, yesterday);
+    const btn = el('hb-freeze');
+    btn.hidden = !atRisk;
+    btn.textContent = freezesLeft() > 0
+      ? 'Заморозить вчера · осталось ' + freezesLeft()
+      : 'Заморозки на этот месяц закончились';
+  }
+
+  function onFreeze() {
+    const habit = findHabit(editingId);
+    if (!habit) return;
+    if (freezesLeft() === 0) { toast('Заморозки на этот месяц закончились. Больше — в PRO'); return; }
+    if (!canFreeze(habit)) return;
+    const now = new Date();
+    habit.frozen[keyOf(shift(now, -1))] = 1;
+    const m = monthKey(now);
+    if (state.freezes.m !== m) state.freezes = { m: m, n: 0 };
+    state.freezes.n += 1;
+    save();
+    render();
+    renderHabitSheet();
+    haptic('done');
+    toast('Вчера заморожено, серия цела');
+  }
+
+  function saveHabit() {
+    const habit = findHabit(editingId);
+    if (!habit) return;
+    const note = el('hb-note').value.trim().slice(0, NOTE_MAX);
+    const key = keyOf(new Date());
+    if (note) habit.notes[key] = note; else delete habit.notes[key];
+    if (state.pro) habit.remindAt = el('hb-time').value || '';
+    save();
+    render();
+    closeSheets();
+    haptic('done');
+    toast('Сохранено');
+  }
+
+  /* ---------- итоги недели ---------- */
+  function weekRecap() {
+    const now = new Date();
+    let total = 0;
+    let done = 0;
+    for (let i = 0; i < WEEK; i += 1) {
+      const s = dayStats(shift(now, -i));
+      total += s.total;
+      done += s.done;
+    }
+    const rows = state.habits.map((h) => {
+      let count = 0;
+      let target = h.weekly;
+      if (h.weekly) {
+        count = weekCount(h, now);
+      } else {
+        target = 0;
+        for (let i = 0; i < WEEK; i += 1) {
+          const d = shift(now, -i);
+          if (!dueOn(h, d)) continue;
+          target += 1;
+          if (isDone(h, d)) count += 1;
+        }
+      }
+      return { habit: h, done: count, target: target };
+    });
+    return { rows: rows, total: total, done: done, percent: total ? Math.round((done / total) * 100) : 0, top: topStreak() };
+  }
+
+  function drawRecap(r) {
+    const W = 1080;
+    const H = 1350;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const g = canvas.getContext('2d');
+    const dark = document.documentElement.getAttribute('data-scheme') === 'dark';
+    const ink = dark ? '#ffffff' : '#0f1419';
+    const hint = dark ? '#8e8e93' : '#6b7785';
+    const track = dark ? 'rgba(255, 255, 255, .16)' : 'rgba(15, 20, 25, .10)';
+    const font = (weight, size) => weight + ' ' + size + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+
+    g.fillStyle = dark ? '#000000' : '#f2f2f7';
+    g.fillRect(0, 0, W, H);
+
+    g.fillStyle = hint;
+    g.font = font(500, 40);
+    g.fillText('СТРИК · ИТОГИ НЕДЕЛИ', 80, 120);
+
+    g.fillStyle = ink;
+    g.font = font(700, 120);
+    g.fillText(r.percent + '%', 80, 270);
+
+    g.fillStyle = hint;
+    g.font = font(400, 36);
+    g.fillText('выполнено за 7 дней: ' + r.done + ' из ' + r.total, 80, 330);
+
+    let y = 430;
+    r.rows.slice(0, 6).forEach((row) => {
+      const ratio = row.target ? Math.min(1, row.done / row.target) : 0;
+      g.fillStyle = ink;
+      g.font = font(600, 42);
+      g.fillStyle = row.habit.color;
+      g.beginPath();
+      g.arc(96, y - 14, 14, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = ink;
+      g.fillText(row.habit.name, 130, y);
+      g.fillStyle = hint;
+      g.font = font(500, 36);
+      g.textAlign = 'right';
+      g.fillText(row.done + ' / ' + row.target, 1000, y);
+      g.textAlign = 'left';
+      g.fillStyle = track;
+      g.fillRect(80, y + 30, 920, 28);
+      g.fillStyle = row.habit.color;
+      g.fillRect(80, y + 30, Math.round(920 * ratio), 28);
+      y += 140;
+    });
+
+    g.fillStyle = ink;
+    g.font = font(600, 40);
+    g.fillText('Лучшая серия: ' + r.top.n + ' ' + (r.top.habit ? unitOf(r.top.habit, r.top.n) : ''), 80, H - 140);
+    g.fillStyle = hint;
+    g.font = font(400, 34);
+    g.fillText('Стрик · трекер привычек в Telegram', 80, H - 80);
+
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  }
+
+  async function refreshRecap() {
+    const blob = await drawRecap(weekRecap());
+    if (!blob) return;
+    if (recapUrl) URL.revokeObjectURL(recapUrl);
+    recapUrl = URL.createObjectURL(blob);
+    const img = el('recap-img');
+    img.src = recapUrl;
+    img.hidden = false;
+  }
+
+  async function shareRecap() {
+    const blob = await drawRecap(weekRecap());
+    if (!blob) { toast('Не удалось собрать картинку'); return; }
+    const file = new File([blob], 'streak-week.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'Итоги недели', text: 'Мои привычки за неделю' });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    toast('Зажмите картинку выше и сохраните или отправьте её');
+  }
+
+  /* ---------- приглашение ---------- */
+  function share() {
+    const user = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
+    const ref = user && user.id ? 'ref_' + user.id : '';
+    const link = cfg.botUsername
+      ? 'https://t.me/' + cfg.botUsername + (ref ? '?startapp=' + ref : '')
+      : location.origin + location.pathname;
+    const text = 'Отмечаю привычки в «Стрике» — 30 секунд в день. Присоединяйся:';
+
+    if (tg && tg.openTelegramLink) {
+      tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text));
+    } else if (navigator.share) {
+      navigator.share({ text: text, url: link }).catch(() => {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(link).then(() => toast('Ссылка скопирована'), () => {});
+    }
+  }
+
+  /* ---------- вкладки ---------- */
+  function showTab(name) {
+    if (TABS.indexOf(name) < 0) return;
+    const dir = TABS.indexOf(name) >= TABS.indexOf(tab) ? 1 : -1;
+    haptic('pick');
+    tab = name;
+    TABS.forEach((t) => { el('tab-' + t).hidden = t !== name; });
+    const panel = el('tab-' + name);
+    panel.style.setProperty('--dir', String(dir));
+    panel.classList.remove('enter');
+    void panel.offsetWidth;
+    panel.classList.add('enter');
+    document.querySelectorAll('.tab').forEach((b) => {
+      const on = b.getAttribute('data-tab') === name;
+      b.classList.toggle('is-active', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    if (name === 'stats') refreshRecap();
+    syncBackButton();
+    window.scrollTo(0, 0);
+  }
+
+  function anySheetOpen() {
+    return SHEETS.some((id) => !el(id).hidden);
+  }
+
+  function syncBackButton() {
+    if (!tg || !tg.BackButton) return;
+    if (anySheetOpen() || tab !== 'today') tg.BackButton.show(); else tg.BackButton.hide();
+  }
+
+  function onBack() {
+    if (anySheetOpen()) closeSheets(); else showTab('today');
+  }
+
+  /* ---------- приветствие ---------- */
+  const SLIDES = 3;
+  let slide = 0;
+  let touchStartX = 0;
+
+  function renderSlide() {
+    el('welcome-track').style.transform = 'translateX(' + (-slide * 100) + '%)';
+    document.querySelectorAll('.welcome-dots i').forEach((dot, i) => dot.classList.toggle('on', i === slide));
+    el('welcome-next').textContent = slide === SLIDES - 1 ? 'Начать' : 'Далее';
+  }
+
+  function showWelcome() {
+    slide = 0;
+    renderSlide();
+    el('welcome').hidden = false;
+  }
+
+  function closeWelcome() {
+    state.onboarded = true;
+    save();
+    el('welcome').hidden = true;
+    haptic('pick');
+  }
+
+  function nextSlide() {
+    if (slide < SLIDES - 1) {
+      slide += 1;
+      renderSlide();
+      haptic('pick');
+    } else {
+      closeWelcome();
+    }
+  }
+
+  function onSwipe(endX) {
+    const dx = endX - touchStartX;
+    if (dx < -40 && slide < SLIDES - 1) { slide += 1; renderSlide(); }
+    else if (dx > 40 && slide > 0) { slide -= 1; renderSlide(); }
+  }
+
+  /* ---------- шторки и уведомления ---------- */
+  function openSheet(id) {
+    SHEETS.forEach((sheet) => { el(sheet).hidden = sheet !== id; });
+    document.body.classList.add('locked');
+    syncBackButton();
+    if (id === 'paywall') renderPlans();
+    if (id === 'sheet-add') setTimeout(() => el('habit-name').focus(), 220);
+  }
+
+  function closeSheets() {
+    SHEETS.forEach((sheet) => { el(sheet).hidden = true; });
+    document.body.classList.remove('locked');
+    editingId = null;
+    syncBackButton();
+  }
+
+  function toast(text, actionLabel, onAction) {
+    const previous = document.querySelector('.toast');
+    if (previous) previous.remove();
+
+    const node = document.createElement('div');
+    node.className = 'toast';
+    const label = document.createElement('span');
+    label.textContent = text;
+    node.appendChild(label);
+
+    if (actionLabel && onAction) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = actionLabel;
+      button.addEventListener('click', () => { onAction(); node.remove(); });
+      node.appendChild(button);
+    }
+
+    document.body.appendChild(node);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => node.remove(), actionLabel ? 4500 : 2200);
+  }
+
+  // Виды отдачи: успех и предупреждение — уведомление, отмена — мягкий удар, выбор — щелчок.
+  function haptic(kind) {
+    try {
+      const hf = tg && tg.HapticFeedback;
+      if (!hf) return;
+      if (kind === 'done') hf.notificationOccurred('success');
+      else if (kind === 'warn') hf.notificationOccurred('warning');
+      else if (kind === 'bad') hf.notificationOccurred('error');
+      else if (kind === 'undo') hf.impactOccurred('soft');
+      else if (kind === 'pick') hf.selectionChanged();
+    } catch (err) { /* не критично */ }
+  }
+
+  /* ---------- окружение ---------- */
+  function applyScheme() {
+    const pref = state.theme || 'auto';
+    let dark;
+    if (pref === 'auto') {
+      dark = tg && tg.colorScheme
+        ? tg.colorScheme === 'dark'
+        : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    } else {
+      dark = pref === 'dark';
+    }
+    const bg = dark ? '#000000' : '#f2f2f7';
+    document.documentElement.setAttribute('data-scheme', dark ? 'dark' : 'light');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', bg);
+    if (tg) {
+      try {
+        if (tg.setHeaderColor) tg.setHeaderColor(bg);
+        if (tg.setBackgroundColor) tg.setBackgroundColor(bg);
+      } catch (err) { /* старые клиенты Telegram */ }
+    }
+  }
+
+  function readEntryParams() {
+    const fromTg = tg && tg.initDataUnsafe ? tg.initDataUnsafe.start_param : '';
+    const fromUrl = new URLSearchParams(location.search).get('startapp');
+    const match = /^ref_(\d+)$/.exec(fromTg || fromUrl || '');
+    if (match && !state.ref) {
+      state.ref = { id: match[1], at: Date.now() };
+      save();
+    }
+    if (new URLSearchParams(location.search).get('pro') === '1') state.pro = true;
+  }
+
+  function bind() {
+    el('add').addEventListener('click', () => {
+      if (canAdd()) openSheet('sheet-add'); else openSheet('paywall');
+    });
+    el('share').addEventListener('click', share);
+    el('save').addEventListener('click', addHabit);
+    el('pro-buy').addEventListener('click', buyPro);
+    el('pro-restore').addEventListener('click', restorePro);
+    el('pro-line').addEventListener('click', () => { if (!state.pro) openSheet('paywall'); });
+    el('plan-seg').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-plan]');
+      if (!button) return;
+      const next = button.getAttribute('data-plan');
+      if (PLANS.indexOf(next) < 0 || next === plan) return;
+      plan = next;
+      renderPlans();
+      haptic('pick');
+    });
+    el('hb-save').addEventListener('click', saveHabit);
+    el('hb-freeze').addEventListener('click', onFreeze);
+    el('recap-share').addEventListener('click', shareRecap);
+
+    document.querySelectorAll('.tab').forEach((b) => {
+      b.addEventListener('click', () => showTab(b.getAttribute('data-tab')));
+    });
+
+    el('theme-seg').addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-theme]');
+      if (btn) setTheme(btn.getAttribute('data-theme'));
+    });
+    el('menu-pro').addEventListener('click', () => {
+      if (state.pro) toast('PRO уже активен'); else openSheet('paywall');
+    });
+    el('welcome-next').addEventListener('click', nextSlide);
+    el('welcome-skip').addEventListener('click', closeWelcome);
+    el('welcome').addEventListener('touchstart', (event) => { touchStartX = event.changedTouches[0].clientX; }, { passive: true });
+    el('welcome').addEventListener('touchend', (event) => onSwipe(event.changedTouches[0].clientX), { passive: true });
+    el('menu-help').addEventListener('click', showWelcome);
+    el('menu-invite').addEventListener('click', share);
+    el('menu-reset').addEventListener('click', resetData);
+
+    el('list').addEventListener('click', (event) => {
+      const toggleBtn = event.target.closest('[data-toggle]');
+      if (toggleBtn) { toggle(toggleBtn.getAttribute('data-toggle')); return; }
+      const delBtn = event.target.closest('[data-del]');
+      if (delBtn) { removeHabit(delBtn.getAttribute('data-del')); return; }
+      const openBtn = event.target.closest('[data-open]');
+      if (openBtn) openHabit(openBtn.getAttribute('data-open'));
+    });
+
+    el('emoji-chips').addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-icon]');
+      if (!chip) return;
+      form.icon = chip.getAttribute('data-icon');
+      renderChips();
+      haptic('pick');
+    });
+
+    el('goal-chips').addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-goal]');
+      if (!chip) return;
+      form.weekly = Number(chip.getAttribute('data-goal'));
+      form.wdays = [];
+      renderChips();
+      haptic('pick');
+    });
+
+    el('day-chips').addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-wday]');
+      if (!chip) return;
+      const day = Number(chip.getAttribute('data-wday'));
+      const at = form.wdays.indexOf(day);
+      if (at >= 0) form.wdays.splice(at, 1); else form.wdays.push(day);
+      if (form.wdays.length) form.weekly = 0;
+      renderChips();
+      haptic('pick');
+    });
+
+    el('color-chips').addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-color]');
+      if (!chip) return;
+      form.color = chip.getAttribute('data-color');
+      renderChips();
+      haptic('pick');
+    });
+
+    document.querySelectorAll('[data-close]').forEach((button) => {
+      button.addEventListener('click', closeSheets);
+    });
+
+    SHEETS.forEach((id) => {
+      el(id).addEventListener('click', (event) => { if (event.target === el(id)) closeSheets(); });
+    });
+
+    el('habit-name').addEventListener('keydown', (event) => { if (event.key === 'Enter') addHabit(); });
+  }
+
+  function unlockProDemo() {
+    state.pro = true;
+    state.proPlan = 'lifetime';
+    state.proUntil = 0;
+    save();
+    render();
+    closeSheets();
+    haptic('done');
+    toast('PRO включён (демо)');
+  }
+
+  /* ---------- оплата через бота ---------- */
+  // Запрос к боту-серверу: initData уходит в заголовке, а не в адресе.
+  function api(path, body) {
+    const initData = tg && tg.initData ? tg.initData : '';
+    const base = String(cfg.apiUrl || '').replace(/\/+$/, '');
+    return fetch(base + '/api/' + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-init-data': initData },
+      body: JSON.stringify(body || {})
+    }).then((res) => res.json()).catch(() => null);
+  }
+
+  function buyPro() {
+    if (state.pro) { toast('PRO уже активен'); return; }
+    if (!cfg.apiUrl || !tg || !tg.openInvoice || !tg.initData) { unlockProDemo(); return; }
+
+    const button = el('pro-buy');
+    button.disabled = true;
+    toast('Готовим счёт…');
+    api('invoice', { plan: plan }).then((data) => {
+      button.disabled = false;
+      if (!data || !data.url) {
+        toast(data && data.error ? 'Ошибка: ' + data.error : 'Не удалось создать счёт');
+        return;
+      }
+      tg.openInvoice(data.url, (status) => {
+        if (status === 'paid') refreshPro(true);
+        else if (status === 'cancelled') toast('Оплата отменена');
+        else if (status === 'failed') toast('Оплата не прошла');
+        else if (status === 'pending') toast('Ожидаем оплату');
+      });
+    });
+  }
+
+  // Сверяем статус с ботом: так покупка возвращается и на новом устройстве.
+  // После оплаты бот может узнать о платеже на пару секунд позже — поэтому пара повторов.
+  function refreshPro(loud, attempt) {
+    const tryNo = attempt || 0;
+    api('status', {}).then((data) => {
+      if (!data || typeof data.pro !== 'boolean') {
+        if (loud && tryNo < 3) { setTimeout(() => refreshPro(true, tryNo + 1), 1500); return; }
+        if (loud) { toast('Не удалось проверить покупку'); renderPlans(); }
+        return;
+      }
+      state.pro = data.pro;
+      state.proPlan = data.plan || '';
+      state.proUntil = Number(data.until) || 0;
+      save();
+      render();
+      if (!data.pro) {
+        if (loud && tryNo < 3) { setTimeout(() => refreshPro(true, tryNo + 1), 1500); return; }
+        if (loud) toast('Покупка не найдена');
+        return;
+      }
+      if (!loud) return;
+      closeSheets();
+      haptic('done');
+      toast(data.plan === 'monthly' ? 'PRO на месяц активен' : 'PRO навсегда активен');
+    });
+  }
+
+  function restorePro() {
+    if (!cfg.apiUrl || !tg || !tg.initData) { toast('Восстановление включится вместе с оплатой'); return; }
+    toast('Проверяем покупку…');
+    refreshPro(true);
+  }
+
+  function init() {
+    applyScheme();
+    readEntryParams();
+
+    if (tg) {
+      tg.ready();
+      if (tg.expand) tg.expand();
+      if (tg.onEvent) tg.onEvent('themeChanged', applyScheme);
+      if (tg.BackButton) tg.BackButton.onClick(onBack);
+    }
+
+    el('paywall-lead').textContent = 'В бесплатной версии — ' + cfg.freeLimit + ' привычки. PRO снимает лимит.';
+    el('wl-freeze').textContent = cfg.freezeFree;
+    el('wl-limit').textContent = cfg.freeLimit;
+
+    renderChips();
+    render();
+    bind();
+    syncBackButton();
+    if (cfg.apiUrl) refreshPro(false);
+    // Заставка держится ~2.9 с; приветствие показываем сразу после неё.
+    if (!state.onboarded) setTimeout(showWelcome, 2900);
+  }
+
+  init();
+})();

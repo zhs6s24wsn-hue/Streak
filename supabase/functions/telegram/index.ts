@@ -119,6 +119,21 @@ Deno.serve(async (req) => {
   const command = text.split(/\s+/)[0].toLowerCase();
 
   // По правилам Telegram бот обязан отвечать на /terms и /paysupport.
+  // Баланс Stars у бота: getMyStarBalance — это Bot API.
+  if (command === '/stars' || command === '/баланс') {
+    const answer = await tg('getMyStarBalance', {});
+    const amount = answer && answer.ok ? answer.result : null;
+    const text = amount && typeof amount.amount === 'number'
+      ? 'Stars у бота: ' + amount.amount + (amount.nanostar_amount ? '.' + amount.nanostar_amount : '') + '. Это ещё не рубли: вывод идёт через Fragment в TON.'
+      : 'Не удалось узнать баланс: ' + ((answer && answer.description) || 'нет ответа от Telegram');
+    await tg('sendMessage', {
+      chat_id: chatId,
+      text: text,
+      link_preview_options: { is_disabled: true }
+    });
+    return;
+  }
+
   if (command === '/terms' || command === '/права') {
     await tg('sendMessage', {
       chat_id: chatId,

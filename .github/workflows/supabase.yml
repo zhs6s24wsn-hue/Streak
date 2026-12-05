@@ -79,7 +79,7 @@ jobs:
             --yes
 
       - name: Функции
-        run: npx --yes supabase@latest functions deploy --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt
+        run: npx --yes supabase@latest functions deploy --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt --yes
 
       - name: Вебхук бота
         run: |

@@ -46,6 +46,7 @@
   let tab = 'today';
   let editingId = null;
   let plan = 'lifetime';
+  let listStagger = true;
   let burstId = '';
   let recapUrl = '';
 
@@ -289,7 +290,7 @@
     return best ? 'Лучшая серия: ' + bestN + ' ' + unitOf(best, bestN) : 'Серия начнётся сегодня';
   }
 
-  function habitHtml(habit) {
+  function habitHtml(habit, index) {
     const now = new Date();
     const due = dueOn(habit, now);
     const done = isDone(habit, now);
@@ -305,7 +306,7 @@
     const weekText = habit.weekly ? '<span class="streak">неделя ' + weekCount(habit, now) + '/' + habit.weekly + '</span>' : '';
     const timeText = habit.remindAt ? '<span class="streak">⏰ ' + habit.remindAt + '</span>' : '';
     const note = habit.notes[keyOf(now)];
-    return '<li class="habit' + (done ? ' is-done' : '') + (due ? '' : ' is-rest') + '" style="--c:' + habit.color + '">' +
+    return '<li class="habit' + (done ? ' is-done' : '') + (due ? '' : ' is-rest') + '" style="--c:' + habit.color + ';--i:' + (index || 0) + '">' +
       '<div class="body" data-open="' + habit.id + '">' +
         iconMarkup(habit) +
         '<div class="info">' +
@@ -333,6 +334,7 @@
     const percent = planned.length ? Math.round((done / planned.length) * 100) : 0;
 
     el('ring').style.setProperty('--p', String(percent));
+    el('ring').classList.toggle('is-full', planned.length > 0 && percent === 100);
     el('ring-num').textContent = done + '/' + planned.length;
     el('best').textContent = bestLine();
     el('pro-line').textContent = state.pro
@@ -344,7 +346,11 @@
       ? 'PRO активен'
       : 'Бесплатно: ' + Math.min(total, cfg.freeLimit) + ' из ' + cfg.freeLimit;
 
-    el('list').innerHTML = state.habits.map(habitHtml).join('');
+    el('list').innerHTML = state.habits.map((habit, index) => habitHtml(habit, index)).join('');
+    // Карточки всплывают по очереди только когда список появился заново.
+    el('list').classList.toggle('is-fresh', listStagger);
+    el('list').hidden = total === 0;
+    listStagger = false;
     el('empty').hidden = total > 0;
     el('add').textContent = canAdd() ? 'Добавить привычку' : 'Добавить ещё — PRO';
   }
@@ -774,6 +780,7 @@
     const dir = TABS.indexOf(name) >= TABS.indexOf(tab) ? 1 : -1;
     haptic('pick');
     tab = name;
+    if (name === 'today') listStagger = true;
     TABS.forEach((t) => { el('tab-' + t).hidden = t !== name; });
     const panel = el('tab-' + name);
     panel.style.setProperty('--dir', String(dir));
@@ -858,6 +865,40 @@
     document.body.classList.remove('locked');
     editingId = null;
     syncBackButton();
+  }
+
+  /* ---------- шторка: смахнуть вниз ---------- */
+  let dragCard = null;
+  let dragStartY = 0;
+  let dragLastY = 0;
+
+  function bindSheetDrag() {
+    document.querySelectorAll('.sheet-card').forEach((card) => {
+      card.addEventListener('touchstart', (event) => {
+        // Тянем только за «язычок» и заголовок, чтобы не мешать полям и кнопкам.
+        if (event.target.closest('input, textarea, button')) return;
+        dragCard = card;
+        dragStartY = event.touches[0].clientY;
+        dragLastY = dragStartY;
+        card.style.transition = 'none';
+      }, { passive: true });
+
+      card.addEventListener('touchmove', (event) => {
+        if (dragCard !== card) return;
+        dragLastY = event.touches[0].clientY;
+        const dy = Math.max(0, dragLastY - dragStartY);
+        card.style.transform = dy ? 'translateY(' + dy + 'px)' : '';
+      }, { passive: true });
+
+      card.addEventListener('touchend', () => {
+        if (dragCard !== card) return;
+        dragCard = null;
+        card.style.transition = '';
+        card.style.transform = '';
+        if (dragLastY - dragStartY > 90) closeSheets();
+        haptic('pick');
+      });
+    });
   }
 
   function toast(text, actionLabel, onAction) {
@@ -1032,6 +1073,7 @@
     });
 
     el('habit-name').addEventListener('keydown', (event) => { if (event.key === 'Enter') addHabit(); });
+    bindSheetDrag();
   }
 
   function unlockProDemo() {

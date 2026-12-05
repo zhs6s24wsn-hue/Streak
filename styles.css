@@ -557,3 +557,42 @@ html.is-full .app { padding-top: calc(6px + env(safe-area-inset-top)); }
 }
 .switch.on { background: linear-gradient(180deg, #4a97ff, #2f81f7); }
 .switch.on i { transform: translateX(20px); }
+
+
+/* ---------- цвет привычки, вход списка, анимации ---------- */
+.habit { position: relative; overflow: hidden; }
+.habit::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--c, var(--accent)); opacity: .9;
+}
+.habit::after {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 44%;
+  background: linear-gradient(90deg, var(--c, var(--accent)), transparent);
+  opacity: .1; pointer-events: none;
+}
+.habit.is-done::before { opacity: .3; }
+.habit.is-done::after { opacity: .04; }
+.habit:active { transform: scale(.995); transition: transform .16s cubic-bezier(.2, .8, .2, 1); }
+
+/* Карточки всплывают по очереди при открытии списка. */
+.list.is-fresh .habit { animation: habit-in .34s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--i, 0) * 38ms); }
+@keyframes habit-in { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+
+/* Язычок шторки и её пружинное появление. */
+.sheet-card { position: relative; animation: sheet-in .36s cubic-bezier(.22, 1.15, .36, 1); }
+.sheet-card::before {
+  content: ""; position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
+  width: 38px; height: 5px; border-radius: 3px; background: var(--track);
+}
+.sheet-head { padding-top: 8px; }
+@keyframes sheet-in { from { transform: translateY(32px); opacity: .5; } to { transform: none; opacity: 1; } }
+
+/* Иконка вкладки подпрыгивает, кольцо радуется 100%. */
+.tab.is-active svg { animation: tab-pop .32s cubic-bezier(.2, .8, .2, 1); }
+@keyframes tab-pop { 0% { transform: scale(.86); } 60% { transform: scale(1.09); } 100% { transform: scale(1); } }
+
+.ring.is-full { animation: ring-pop .55s cubic-bezier(.2, .8, .2, 1); }
+@keyframes ring-pop { 0% { transform: scale(1); } 42% { transform: scale(1.05); } 100% { transform: scale(1); } }
+
+.is-done .check { animation: check-pop .3s cubic-bezier(.2, .8, .2, 1); }
+@keyframes check-pop { 0% { transform: scale(1); } 45% { transform: scale(1.12); } 100% { transform: scale(1); } }

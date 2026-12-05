@@ -26,14 +26,25 @@ Edge Functions → Secrets (или Project Settings → Edge Functions → Secre
 
 ## 3. Функции
 
-Edge Functions → Deploy a new function → имя → вставить код. Для каждой функции
-**выключите «Verify JWT»** (иначе Supabase отклонит запросы приложения), затем Deploy.
+Код уже в репозитории, вставлять его руками не нужно — выкладывает GitHub Actions,
+workflow [.github/workflows/supabase.yml](../.github/workflows/supabase.yml).
+
+1. [supabase.com/dashboard/account/tokens](https://supabase.com/dashboard/account/tokens) → Generate new token.
+2. GitHub → Settings → Secrets and variables → Actions → New repository secret, две:
+   `SUPABASE_ACCESS_TOKEN` — токен из пункта 1, `SUPABASE_PROJECT_REF` — Reference ID проекта.
+3. GitHub → Actions → **Supabase** → **Run workflow**. Через минуту запуск зелёный,
+   функции появляются в Supabase → Edge Functions (проверка JWT выключается workflow).
 
 | Имя | Файл | Зачем |
 | --- | --- | --- |
 | `pay` | [pay/index.ts](functions/pay/index.ts) | синк прогресса, статус PRO, счёт в Stars |
 | `telegram` | [telegram/index.ts](functions/telegram/index.ts) | вебхук: оплата и `/start` |
 | `remind` | [remind/index.ts](functions/remind/index.ts) | ежедневное напоминание |
+
+Дальше функции обновляются сами: пуш, меняющий `supabase/functions/`, перевыкладывает их.
+Если запуск красный — откройте его: причина обычно в `SUPABASE_PROJECT_REF` или в токене без прав.
+Выложить руками тоже можно: Edge Functions → Deploy a new function → имя → вставить код →
+выключить «Verify JWT» → Deploy.
 
 ## 4. Вебхук бота
 

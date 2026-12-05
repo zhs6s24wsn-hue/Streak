@@ -338,9 +338,11 @@
     el('pro-line').textContent = state.pro
       ? 'PRO активен · привычек: ' + total
       : 'Бесплатно: ' + Math.min(total, cfg.freeLimit) + ' из ' + cfg.freeLimit;
-    el('pro-chip').classList.toggle('is-on', !!state.pro);
-    el('pro-chip').setAttribute('aria-pressed', String(!!state.pro));
-    el('pro-chip-text').textContent = state.pro ? 'PRO' : 'Подключить';
+    el('status-pill').classList.toggle('is-on', !!state.pro);
+    el('status-pill').setAttribute('aria-pressed', String(!!state.pro));
+    el('status-text').textContent = state.pro
+      ? 'PRO активен'
+      : 'Бесплатно: ' + Math.min(total, cfg.freeLimit) + ' из ' + cfg.freeLimit;
 
     el('list').innerHTML = state.habits.map(habitHtml).join('');
     el('empty').hidden = total > 0;
@@ -515,20 +517,31 @@
   }
 
   /* ---------- полный экран ---------- */
+  function isFull() {
+    return Boolean(tg && tg.isFullscreen);
+  }
+
   function syncFullscreen() {
-    const full = Boolean(tg && tg.isFullscreen);
-    el('menu-full-val').textContent = full ? 'Вкл' : 'Выкл';
+    const full = isFull();
+    const toggle = el('full-switch');
+    toggle.classList.toggle('on', full);
+    toggle.setAttribute('aria-checked', String(full));
     document.documentElement.classList.toggle('is-full', full);
   }
 
   function toggleFullscreen() {
-    if (!tg || !tg.requestFullscreen) { toast('Полный экран доступен в Telegram'); return; }
-    if (tg.isFullscreen) {
+    if (!tg) { toast('На весь экран — только в Telegram'); return; }
+    if (isFull()) {
       if (tg.exitFullscreen) tg.exitFullscreen();
-    } else {
-      tg.requestFullscreen();
+    } else if (tg.requestFullscreen) {
+      try { tg.requestFullscreen(); } catch (err) { /* старые клиенты */ }
+    } else if (tg.expand) {
+      // Без requestFullscreen iOS разворачивает окно этим, дальше некуда.
+      tg.expand();
+      toast('Версия Telegram не умеет полный экран — развернули окно');
     }
     haptic('pick');
+    setTimeout(syncFullscreen, 400);
   }
 
   function addHabit() {
@@ -925,11 +938,12 @@
     el('share').addEventListener('click', share);
     el('save').addEventListener('click', addHabit);
     el('pro-buy').addEventListener('click', buyPro);
-    el('pro-chip').addEventListener('click', () => {
+    el('status-pill').addEventListener('click', () => {
       if (state.pro) toast('PRO активен');
       else openSheet('paywall');
+      haptic('pick');
     });
-    el('menu-full').addEventListener('click', toggleFullscreen);
+    el('full-switch').addEventListener('click', toggleFullscreen);
     el('pro-restore').addEventListener('click', restorePro);
     el('pro-line').addEventListener('click', () => { if (!state.pro) openSheet('paywall'); });
     el('plan-seg').addEventListener('click', (event) => {

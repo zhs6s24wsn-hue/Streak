@@ -22,6 +22,7 @@ Edge Functions → Secrets (или Project Settings → Edge Functions → Secre
 | `PRICE_MONTH` | `149` |
 | `WEBHOOK_SECRET` | любая длинная строка, например 30 случайных символов |
 | `CRON_SECRET` | другая длинная строка |
+| `OWNER_ID` | ваш номер в Telegram: только вам отвечает `/stars` с балансом |
 | `TZ` | `Europe/Moscow` |
 
 ## 3. Функции

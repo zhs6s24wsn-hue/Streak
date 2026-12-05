@@ -19,6 +19,7 @@
 | `SUPABASE_PROJECT_REF` | Supabase → Settings → General → Reference ID |
 | `BOT_TOKEN` | [@BotFather](https://t.me/BotFather) → `/newbot` (или токен уже созданного) |
 | `WEBHOOK_SECRET` | придумайте сами, 30 символов, например `streakHook7f3k9x2m8q4t6w1z5` |
+| `OWNER_ID` | ваш номер в Telegram (узнать можно у @userinfobot): только вам `/stars` покажет баланс |
 
 Порядок: Settings → Secrets and variables → Actions → New repository secret (четыре штуки) →
 Actions → **Supabase** → Run workflow. Шаги ниже можно читать как справку: вручную их делать не нужно.

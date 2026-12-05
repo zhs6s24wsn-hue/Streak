@@ -13,6 +13,8 @@ const BOT_TOKEN = Deno.env.get('BOT_TOKEN') || '';
 const WEBAPP_URL = (Deno.env.get('WEBAPP_URL') || '').replace(/\/+$/, '');
 const SITE = WEBAPP_URL;
 const WEBHOOK_SECRET = Deno.env.get('WEBHOOK_SECRET') || '';
+// Владелец бота: только ему отвечает /stars. Пусто — команда молчит для всех.
+const OWNER_ID = Deno.env.get('OWNER_ID') || '';
 const SUB_PERIOD = 2592000;
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -147,6 +149,16 @@ async function handleUpdate(update) {
   // По правилам Telegram бот обязан отвечать на /terms и /paysupport.
   // Баланс Stars у бота: getMyStarBalance — это Bot API.
   if (command === '/stars' || command === '/баланс') {
+    const from = message.from && String(message.from.id);
+    if (!OWNER_ID || from !== OWNER_ID) {
+      await tg('sendMessage', {
+        chat_id: chatId,
+        text: 'Это личное: баланс показывает только владелец бота. Помощь по оплате — /paysupport.',
+        link_preview_options: { is_disabled: true }
+      });
+      return;
+    }
+
     const answer = await tg('getMyStarBalance', {});
     const amount = answer && answer.ok ? answer.result : null;
     const reply = amount && typeof amount.amount === 'number'

@@ -79,6 +79,7 @@ jobs:
             "PRICE_MONTH=149" \
             "WEBHOOK_SECRET=$WEBHOOK_SECRET" \
             "CRON_SECRET=$WEBHOOK_SECRET" \
+            "OWNER_ID=${{ secrets.OWNER_ID }}" \
             "TZ=Europe/Moscow" \
             --project-ref "$SUPABASE_PROJECT_REF" \
             --yes

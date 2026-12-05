@@ -14,6 +14,8 @@
 const BOT_TOKEN = Deno.env.get('BOT_TOKEN') || '';
 const PRICE_LIFETIME = Number(Deno.env.get('PRICE_LIFETIME') || 1490);
 const PRICE_MONTH = Number(Deno.env.get('PRICE_MONTH') || 149);
+// Как freeLimit в config.js: сколько привычек доступно без PRO.
+const FREE_LIMIT = Number(Deno.env.get('FREE_LIMIT') || 3);
 const SUB_PERIOD = 2592000;
 const INIT_MAX_AGE = 86400;
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
@@ -145,6 +147,20 @@ Deno.serve(async (req) => {
   const savedAt = Number(body.savedAt) || 0;
   const incoming = body.state && Array.isArray(body.state.habits) ? body.state : null;
   const storedAt = row && row.state_at ? new Date(row.state_at).getTime() : 0;
+
+  // Лимит бесплатной версии проверяем и здесь: без PRO число привычек не растёт.
+  // Уже существующие привычки не удаляем — иначе PRO-пользователь потерял бы их при отмене.
+  if (incoming && !status.pro) {
+    const before = row && row.state && Array.isArray(row.state.habits) ? row.state.habits.length : 0;
+    if (incoming.habits.length > Math.max(before, FREE_LIMIT)) {
+      return json(200, Object.assign({
+        state: row ? row.state : null,
+        savedAt: storedAt,
+        over: true,
+        error: 'В бесплатной версии — ' + FREE_LIMIT + ' привычки, PRO снимает лимит'
+      }, status));
+    }
+  }
 
   if (incoming && savedAt > storedAt) {
     await writeRow({ user_id: userId, state: incoming, state_at: new Date(savedAt).toISOString() });

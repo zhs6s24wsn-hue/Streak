@@ -1082,6 +1082,7 @@
       return api('sync', { savedAt: sentAt, state: snapshot() }).then((saved) => {
         if (!saved) return data;
         applyPro(saved);
+        if (saved.over) toast(saved.error || 'Лимит бесплатной версии');
         state.syncedAt = Number(saved.savedAt) || sentAt;
         saveQuiet();
         return saved;

@@ -14,7 +14,7 @@ const WEBAPP_URL = (Deno.env.get('WEBAPP_URL') || '').replace(/\/+$/, '');
 const SITE = WEBAPP_URL;
 const WEBHOOK_SECRET = Deno.env.get('WEBHOOK_SECRET') || '';
 // Владелец бота: только ему отвечает /stars. Пусто — команда молчит для всех.
-const OWNER_ID = Deno.env.get('OWNER_ID') || '';
+const OWNER_ID = (Deno.env.get('OWNER_ID') || '').trim().replace(/^@/, '');
 const SUB_PERIOD = 2592000;
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -88,14 +88,19 @@ async function onPaid(chatId, payment) {
 // обработанные, чтобы бот не отвечал по кругу.
 async function seen(updateId) {
   if (!updateId) return false;
-  const res = await fetch(SUPABASE_URL + '/rest/v1/streak_updates', {
-    method: 'POST',
-    headers: Object.assign({ prefer: 'resolution=ignore-duplicates,return=representation' }, headers()),
-    body: JSON.stringify({ update_id: updateId })
-  });
-  if (!res.ok) return false;
-  const rows = await res.json().catch(() => []);
-  return Array.isArray(rows) && rows.length === 0;
+  try {
+    const res = await fetch(SUPABASE_URL + '/rest/v1/streak_updates', {
+      method: 'POST',
+      headers: Object.assign({ prefer: 'resolution=ignore-duplicates,return=representation' }, headers()),
+      body: JSON.stringify({ update_id: updateId })
+    });
+    if (!res.ok) return false;
+    const rows = await res.json().catch(() => null);
+    return Array.isArray(rows) && rows.length === 0;
+  } catch (err) {
+    console.error('seen:', err && err.message ? err.message : err);
+    return false;
+  }
 }
 
 Deno.serve(async (req) => {
@@ -144,16 +149,26 @@ async function handleUpdate(update) {
   }
 
   const text = (message.text || '').trim();
-  const command = text.split(/\s+/)[0].toLowerCase();
+  // Команды принимаем и с «/», и без, и по-русски: «Старс», «баланс».
+  const command = text.split(/[\s@]+/)[0].toLowerCase().replace(/^\//, '');
+  const STARS = ['stars', 'старс', 'звёзды', 'звезды', 'баланс', 'balance'];
 
   // По правилам Telegram бот обязан отвечать на /terms и /paysupport.
   // Баланс Stars у бота: getMyStarBalance — это Bot API.
-  if (command === '/stars' || command === '/баланс') {
+  if (STARS.indexOf(command) >= 0) {
     const from = message.from && String(message.from.id);
-    if (!OWNER_ID || from !== OWNER_ID) {
+    if (!OWNER_ID) {
       await tg('sendMessage', {
         chat_id: chatId,
-        text: 'Это личное: баланс показывает только владелец бота. Помощь по оплате — /paysupport.',
+        text: 'Баланс не настроен: в секретах функции нет OWNER_ID. Добавьте его и запустите workflow.',
+        link_preview_options: { is_disabled: true }
+      });
+      return;
+    }
+    if (from !== OWNER_ID) {
+      await tg('sendMessage', {
+        chat_id: chatId,
+        text: 'Это личное: баланс показывает только владелец бота. Ваш id: ' + (from || 'неизвестен') + '. Помощь по оплате — /paysupport.',
         link_preview_options: { is_disabled: true }
       });
       return;
@@ -172,7 +187,7 @@ async function handleUpdate(update) {
     return;
   }
 
-  if (command === '/terms' || command === '/права') {
+  if (command === 'terms' || command === 'права') {
     await tg('sendMessage', {
       chat_id: chatId,
       text: 'Условия PRO: разовый платёж за PRO навсегда или подписка на 30 дней. Что даёт PRO, сколько стоит и как вернуть деньги — на странице ниже.',
@@ -184,7 +199,7 @@ async function handleUpdate(update) {
     return;
   }
 
-  if (command === '/paysupport' || command === '/support' || command === '/поддержка') {
+  if (command === 'paysupport' || command === 'support' || command === 'поддержка' || command === 'помощь') {
     await tg('sendMessage', {
       chat_id: chatId,
       text: 'Помощь по оплате: напишите сюда, что случилось, и номер платежа, если он есть (он в чеке в этом чате). Если PRO не включился после оплаты — вернём Stars на тот же аккаунт. Отвечаем в течение пары дней.',
@@ -194,7 +209,7 @@ async function handleUpdate(update) {
     return;
   }
 
-  if (text.indexOf('/start') === 0) {
+  if (command === 'start') {
     await tg('sendMessage', {
       chat_id: chatId,
       text: 'Привет! Я помню про твои привычки.\n\nКаждый день пришлю напоминание — отметить всё нужно 30 секунд.',

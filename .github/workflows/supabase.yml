@@ -1,0 +1,26 @@
+name: Supabase
+
+# Выкладывает все три функции Supabase из supabase/functions при пуше.
+# Включить один раз: в Settings → Secrets → Actions добавить
+#   SUPABASE_ACCESS_TOKEN — токен с supabase.com/dashboard/account/tokens
+#   SUPABASE_PROJECT_REF  — Reference ID проекта (Settings → General)
+# Затем Actions → Supabase → Run workflow.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}

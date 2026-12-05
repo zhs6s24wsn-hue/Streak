@@ -63,8 +63,17 @@ Edge Functions → Secrets (или Project Settings → Edge Functions → Secre
 
 ## Шаг 5. Три функции
 
-Edge Functions → Deploy a new function → имя → вставить код из файла → **выключить
-«Verify JWT»** (иначе Supabase отклонит запросы приложения) → Deploy.
+Код уже лежит в репозитории, поэтому руками его вставлять не нужно: его выкладывает
+GitHub Actions из [.github/workflows/supabase.yml](../.github/workflows/supabase.yml).
+
+1. [supabase.com/dashboard/account/tokens](https://supabase.com/dashboard/account/tokens) → Generate new token
+   → скопируйте (это `sbp_…`).
+2. GitHub → репозиторий → Settings → Secrets and variables → Actions → New repository secret, две штуки:
+   `SUPABASE_ACCESS_TOKEN` — токен из пункта 1;
+   `SUPABASE_PROJECT_REF` — Reference ID проекта Supabase (Settings → General).
+3. GitHub → Actions → **Supabase** → **Run workflow** (ветка `main`). Через минуту запуск зелёный.
+4. Проверка: Supabase → Edge Functions — три функции `pay`, `telegram`, `remind` со статусом Active,
+   и у каждой выключена проверка JWT (workflow делает это сам).
 
 | Имя функции | Код | Что делает |
 | --- | --- | --- |
@@ -72,8 +81,9 @@ Edge Functions → Deploy a new function → имя → вставить код 
 | `telegram` | [telegram/index.ts](../supabase/functions/telegram/index.ts) | вебхук: оплата и `/start` |
 | `remind` | [remind/index.ts](../supabase/functions/remind/index.ts) | ежедневное напоминание |
 
-Проверка: Functions → у каждой статус Deployed, в Logs после открытия приложения
-появляются запросы к `pay`.
+Дальше функции обновляются сами: любой пуш, который меняет `supabase/functions/`, их перевыкладывает.
+Если запуск красный — откройте его, в логах будет причина: чаще всего это неверный
+`SUPABASE_PROJECT_REF` или токен без прав на проект.
 
 ## Шаг 6. Вебхук
 

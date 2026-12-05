@@ -27,7 +27,7 @@
 3. Фото 640×360: откройте `/photo.html` в превью, нажмите «Скачать PNG 640×360» и
    загрузите этот файл. (Файл [photo.html](../photo.html) лежит в проекте, картинка
    рисуется на месте — можно поменять текст прямо там.)
-4. Web App URL: `https://streak-uakc--preview.freemilk.app`
+4. Web App URL: `https://streak-uakc.freemilk.app`
 5. Short name: `streak` — от него будет ссылка `t.me/streak_habits_bot/streak`.
 6. BotFather спросит про кнопку меню — согласитесь, чтобы приложение открывалось из чата.
 
@@ -51,7 +51,7 @@ Edge Functions → Secrets (или Project Settings → Edge Functions → Secre
 | Имя | Значение |
 | --- | --- |
 | `BOT_TOKEN` | токен из шага 1 |
-| `WEBAPP_URL` | `https://streak-uakc--preview.freemilk.app` |
+| `WEBAPP_URL` | `https://streak-uakc.freemilk.app` |
 | `PRICE_LIFETIME` | `1490`, на время проверки `1` |
 | `PRICE_MONTH` | `149` |
 | `WEBHOOK_SECRET` | 30 случайных символов, придумайте сами |

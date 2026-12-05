@@ -17,7 +17,7 @@ Edge Functions → Secrets (или Project Settings → Edge Functions → Secre
 | Имя | Значение |
 | --- | --- |
 | `BOT_TOKEN` | токен из [@BotFather](https://t.me/BotFather) |
-| `WEBAPP_URL` | `https://streak-uakc--preview.freemilk.app` |
+| `WEBAPP_URL` | `https://streak-uakc.freemilk.app` |
 | `PRICE_LIFETIME` | `1490` |
 | `PRICE_MONTH` | `149` |
 | `WEBHOOK_SECRET` | любая длинная строка, например 30 случайных символов |

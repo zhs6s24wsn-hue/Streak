@@ -596,3 +596,58 @@ html.is-full .app { padding-top: calc(6px + env(safe-area-inset-top)); }
 
 .is-done .check { animation: check-pop .3s cubic-bezier(.2, .8, .2, 1); }
 @keyframes check-pop { 0% { transform: scale(1); } 45% { transform: scale(1.12); } 100% { transform: scale(1); } }
+
+
+/* ---------- веха: экран с конфетти ---------- */
+.milestone {
+  position: fixed; inset: 0; z-index: 55;
+  display: grid; place-items: center;
+  background: rgba(0, 0, 0, .55);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  animation: milestone-in .28s cubic-bezier(.2, .8, .2, 1);
+  padding: 24px;
+}
+.milestone[hidden] { display: none; }
+
+.milestone-card {
+  position: relative; overflow: hidden;
+  width: min(100%, 320px);
+  padding: 28px 24px 24px;
+  border-radius: 28px;
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(160deg, #2f81f7 0%, #1d5fd0 55%, #123f9c 100%);
+  box-shadow: 0 24px 60px rgba(18, 63, 156, .45), inset 0 1px 0 rgba(255, 255, 255, .4);
+  animation: milestone-pop .55s cubic-bezier(.2, 1.15, .36, 1);
+}
+.milestone-kicker {
+  margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .12em;
+  text-transform: uppercase; opacity: .78;
+}
+.milestone-num {
+  display: block; margin: 6px 0 2px;
+  font-size: 84px; font-weight: 800; line-height: 1; letter-spacing: -.05em;
+  font-family: ui-rounded, var(--font); font-variant-numeric: tabular-nums;
+  text-shadow: 0 8px 30px rgba(0, 0, 0, .3);
+  animation: milestone-num .7s cubic-bezier(.2, 1.2, .36, 1);
+}
+.milestone-text { margin: 0; font-size: 15px; font-weight: 600; opacity: .9; }
+
+/* Конфетти: 28 кусочков падают сверху карточки. */
+.confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.confetti i {
+  position: absolute; top: -12px; left: var(--x, 50%);
+  width: var(--s, 7px); height: var(--s, 7px);
+  border-radius: 2px; background: var(--c, #fff);
+  opacity: 0;
+  animation: confetti-fall var(--d, 1s) ease-in var(--delay, 0s) forwards;
+}
+@keyframes confetti-fall {
+  0% { transform: translateY(0) rotate(0); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translateY(360px) rotate(var(--r, 180deg)); opacity: 0; }
+}
+@keyframes milestone-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes milestone-pop { from { transform: scale(.86); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes milestone-num { from { transform: scale(.6); opacity: 0; } 65% { transform: scale(1.06); opacity: 1; } to { transform: none; opacity: 1; } }

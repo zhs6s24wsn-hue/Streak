@@ -47,6 +47,8 @@
   let editingId = null;
   let plan = 'lifetime';
   let listStagger = true;
+  let milestoneTimer = 0;
+  const MILESTONES = [3, 7, 14, 30, 50, 100, 365];
   let burstId = '';
   let recapUrl = '';
 
@@ -472,8 +474,35 @@
     haptic(wasDone ? 'undo' : 'done');
     if (!wasDone) {
       const streak = streakOf(habit);
-      toast(streak > 1 ? 'Серия: ' + streak + ' ' + unitOf(habit, streak) + ' подряд' : 'Отлично, первый шаг!');
+      // На вехах вместо тоста — большой экран с конфетти.
+      if (MILESTONES.indexOf(streak) >= 0) showMilestone(streak);
+      else toast(streak > 1 ? 'Серия: ' + streak + ' ' + unitOf(habit, streak) + ' подряд' : 'Отлично, первый шаг!');
     }
+  }
+
+  /* ---------- вехи: экран с конфетти ---------- */
+  function showMilestone(n) {
+    el('milestone-kicker').textContent = 'Серия';
+    el('milestone-num').textContent = String(n);
+    el('milestone-text').textContent = plural(n, 'день подряд', 'дня подряд', 'дней подряд');
+
+    const box = el('confetti');
+    box.innerHTML = '';
+    for (let i = 0; i < 28; i += 1) {
+      const piece = document.createElement('i');
+      piece.style.setProperty('--x', (4 + Math.random() * 92).toFixed(1) + '%');
+      piece.style.setProperty('--d', (0.7 + Math.random() * 0.8).toFixed(2) + 's');
+      piece.style.setProperty('--delay', (Math.random() * 0.25).toFixed(2) + 's');
+      piece.style.setProperty('--r', (Math.random() * 720 - 360).toFixed(0) + 'deg');
+      piece.style.setProperty('--s', (5 + Math.round(Math.random() * 6)) + 'px');
+      piece.style.setProperty('--c', COLORS[i % COLORS.length]);
+      box.appendChild(piece);
+    }
+
+    el('milestone').hidden = false;
+    haptic('done');
+    clearTimeout(milestoneTimer);
+    milestoneTimer = setTimeout(() => { el('milestone').hidden = true; }, 2600);
   }
 
   function removeHabit(id) {

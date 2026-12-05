@@ -491,8 +491,14 @@
       toast('Данные удалены');
     };
     const message = 'Удалить все привычки и историю отметок? Это нельзя отменить.';
-    if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(message, (ok) => { if (ok) go(); });
-    else if (window.confirm(message)) go();
+    // В браузере объект Telegram есть, но showConfirm не работает — тогда спрашиваем браузером.
+    if (tg && typeof tg.showConfirm === 'function') {
+      try {
+        tg.showConfirm(message, (ok) => { if (ok) go(); });
+        return;
+      } catch (err) { /* диалог недоступен — спросим браузером */ }
+    }
+    if (window.confirm(message)) go();
   }
 
   function setTheme(name) {

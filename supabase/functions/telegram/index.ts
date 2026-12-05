@@ -11,6 +11,7 @@
  */
 const BOT_TOKEN = Deno.env.get('BOT_TOKEN') || '';
 const WEBAPP_URL = (Deno.env.get('WEBAPP_URL') || '').replace(/\/+$/, '');
+const SITE = WEBAPP_URL;
 const WEBHOOK_SECRET = Deno.env.get('WEBHOOK_SECRET') || '';
 const SUB_PERIOD = 2592000;
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
@@ -115,6 +116,31 @@ Deno.serve(async (req) => {
   }
 
   const text = (message.text || '').trim();
+  const command = text.split(/\s+/)[0].toLowerCase();
+
+  // По правилам Telegram бот обязан отвечать на /terms и /paysupport.
+  if (command === '/terms' || command === '/права') {
+    await tg('sendMessage', {
+      chat_id: chatId,
+      text: 'Условия PRO: разовый платёж за PRO навсегда или подписка на 30 дней. Что даёт PRO, сколько стоит и как вернуть деньги — на странице ниже.',
+      reply_markup: {
+        inline_keyboard: [[{ text: 'Условия PRO', url: SITE + '/terms.html' }]]
+      },
+      link_preview_options: { is_disabled: true }
+    });
+    return;
+  }
+
+  if (command === '/paysupport' || command === '/support' || command === '/поддержка') {
+    await tg('sendMessage', {
+      chat_id: chatId,
+      text: 'Помощь по оплате: напишите сюда, что случилось, и номер платежа, если он есть (он в чеке в этом чате). Если PRO не включился после оплаты — вернём Stars на тот же аккаунт. Отвечаем в течение пары дней.',
+      reply_markup: appButton('Открыть «Стрик»'),
+      link_preview_options: { is_disabled: true }
+    });
+    return;
+  }
+
   if (text.indexOf('/start') === 0) {
     await tg('sendMessage', {
       chat_id: chatId,

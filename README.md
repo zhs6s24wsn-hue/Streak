@@ -25,11 +25,18 @@
 
 ## Как открыть
 
-Приложение опубликовано: **https://streak-uakc.freemilk.app** — эта ссылка открывается у любого,
-её и вставляйте в BotFather. Превью `https://streak-uakc--preview.freemilk.app` работает только
-у вас, для Telegram оно не годится. Run собирает превью заново после правок; публичную ссылку
-обновляет Publish в Project Details. В браузере всё работает без Telegram, данные сохраняются
-локально. Для проверки PRO добавьте к ссылке `?pro=1`.
+Приложение живёт на GitHub Pages: **https://zhs6s24wsn-hue.github.io/Streak/** — эта ссылка
+открывается у любого, её и вставляйте в BotFather. Плашки «Made with FreeMilk» там нет.
+Картинка: `https://zhs6s24wsn-hue.github.io/Streak/photo.html`.
+
+Как это работает: workflow `.github/workflows/pages.yml` при каждом пуше в `main` выкладывает файлы
+в Pages. Один раз нужно: Settings → Pages → Source: **GitHub Actions**. Если репозиторий приватный,
+Pages не соберётся на бесплатном тарифе — тогда Settings → General → Change visibility → Public
+(секретов в репозитории нет). Превью FreeMilk `https://streak-uakc.freemilk.app` остаётся как
+запасное и показывает изменения сразу после Publish.
+
+В браузере всё работает без Telegram, данные сохраняются локально. Для проверки PRO добавьте
+к ссылке `?pro=1`.
 
 ## Сохранение прогресса
 
@@ -48,7 +55,7 @@
 1. У [@BotFather](https://t.me/BotFather) → `/newbot` → получите токен.
 2. Там же `/newapp` → выберите бота → название «Стрик» → описание → фото 640×360
    (готовое — [photo.html](photo.html), кнопка «Скачать PNG») → URL приложения
-   `https://streak-uakc.freemilk.app`.
+   `https://zhs6s24wsn-hue.github.io/Streak/`.
    Альтернатива: `/setmenubutton` с той же ссылкой.
    Подробно по шагам, с проверками и разбором ошибок — [BOT-SETUP.md](BOT-SETUP.md).
 3. Впишите логин бота в `config.js` → `botUsername` (без `@`) — оживёт ссылка-приглашение.

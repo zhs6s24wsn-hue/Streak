@@ -114,15 +114,18 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (req.method !== 'POST') return json(405, { error: 'только POST' });
 
-  const user = await checkInitData(req.headers.get('x-init-data') || '');
-  if (!user) return json(401, { error: 'неверная initData' });
-
   let body = {};
   try {
     body = await req.json();
   } catch (err) {
     body = {};
   }
+
+  // Проверка «проект жив»: без initData и без изменений — чтобы Supabase не засыпал.
+  if (body.action === 'ping') return json(200, { ok: true });
+
+  const user = await checkInitData(req.headers['x-init-data'] || '');
+  if (!user) return json(401, { error: 'неверная initData' });
 
   const action = body.action || 'sync';
   const userId = String(user.id);

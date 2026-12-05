@@ -119,6 +119,25 @@ jobs:
             && echo "Расписание включено" \
             || echo "::warning::Расписание не включилось — включите pg_cron и pg_net вручную (шаг 7)"
 
+      - name: Ежедневная побудка проекта
+        run: |
+          cat > /tmp/ping.sql <<SQL
+          select cron.unschedule('streak-keepalive') where exists (select 1 from cron.job where jobname = 'streak-keepalive');
+          select cron.schedule('streak-keepalive', '0 4 * * *', \$\$
+            select net.http_post(
+              url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/pay',
+              headers := '{"content-type":"application/json"}'::jsonb,
+              body := '{"action":"ping"}'::jsonb
+            );
+          \$\$);
+          SQL
+          curl -fsS -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "$(jq -Rs '{query: .}' /tmp/ping.sql)" > /dev/null \
+            && echo "Побудка включена" \
+            || echo "::warning::Побудка не включилась — проверьте pg_cron и pg_net"
+
       - name: Адрес сервера в config.js
         run: |
           node -e '

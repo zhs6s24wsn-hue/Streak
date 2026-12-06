@@ -1,7 +1,7 @@
 // Настройки приложения. Единственный файл, который нужно править при подключении бота.
 window.APP_CONFIG = {
   // Логин бота без @, например 'streak_habits_bot'. Нужен для ссылки-приглашения.
-  botUsername: '',
+  botUsername: 'streak_habits_ru_bot',
   // Полный адрес ручки (без него — демо и без синка).
   // Supabase: https://<проект>.supabase.co/functions/v1/pay
   // Свой сервер: https://ваш-бот/api/pay

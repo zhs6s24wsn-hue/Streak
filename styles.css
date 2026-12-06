@@ -329,16 +329,17 @@ button { font: inherit; color: inherit; }
 .field { display: grid; gap: 8px; }
 .field-label { font-size: 13px; color: var(--hint); }
 
-input[type="text"], input[type="time"], .field textarea {
+input[type="text"], input[type="time"], input[type="date"], .field textarea {
   width: 100%;
   border-radius: 14px; border: 1px solid var(--line);
   background: var(--bg); color: var(--text);
   font: inherit; outline: none;
 }
-input[type="text"], input[type="time"] { min-height: 48px; padding: 0 14px; }
+input[type="text"], input[type="time"], input[type="date"] { min-height: 48px; padding: 0 14px; }
 .field textarea { min-height: 84px; resize: none; padding: 12px 14px; }
-input[type="text"]:focus, input[type="time"]:focus, .field textarea:focus { border-color: var(--accent); }
+input[type="text"]:focus, input[type="time"]:focus, input[type="date"]:focus, .field textarea:focus { border-color: var(--accent); }
 input[type="time"]:disabled { opacity: .5; }
+.field[hidden] { display: none; }
 
 .pro-tag {
   margin-left: 6px; padding: 2px 6px; border-radius: 6px;

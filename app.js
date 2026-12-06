@@ -732,7 +732,7 @@
       frozen: {},
       notes: {},
       remindAt: '',
-      quitAt: form.quit ? Date.now() : 0,
+      quitAt: form.quit ? Math.min(parseDay(el('quit-date').value), Date.now()) : 0,
       createdAt: Date.now()
     });
     input.value = '';
@@ -748,6 +748,8 @@
     const habit = findHabit(id);
     if (!habit) return;
     editingId = id;
+    el('hb-quit-field').hidden = !habit.quitAt;
+    el('hb-quit-date').value = habit.quitAt ? dayValue(habit.quitAt) : '';
     el('hb-note').value = habit.notes[keyOf(new Date())] || '';
     el('hb-time').value = habit.remindAt || '';
     el('hb-time').disabled = !state.pro;
@@ -803,6 +805,7 @@
     const note = el('hb-note').value.trim().slice(0, NOTE_MAX);
     const key = keyOf(new Date());
     if (note) habit.notes[key] = note; else delete habit.notes[key];
+    if (habit.quitAt) habit.quitAt = Math.min(parseDay(el('hb-quit-date').value), Date.now());
     if (state.pro) habit.remindAt = el('hb-time').value || '';
     save();
     render();
@@ -1037,6 +1040,20 @@
   function renderQuitSwitch() {
     el('quit-switch').classList.toggle('on', !!form.quit);
     el('quit-switch').setAttribute('aria-checked', String(!!form.quit));
+    el('quit-date-field').hidden = !form.quit;
+    if (form.quit && !el('quit-date').value) el('quit-date').value = dayValue(Date.now());
+  }
+
+  // Дата из поля в миллисекунды; пусто — сегодня.
+  function parseDay(value) {
+    const parts = String(value || '').split('-').map(Number);
+    if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return Date.now();
+    return new Date(parts[0], parts[1] - 1, parts[2]).getTime();
+  }
+
+  function dayValue(ms) {
+    const d = new Date(Number(ms) || Date.now());
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
 
   function closeSheets() {

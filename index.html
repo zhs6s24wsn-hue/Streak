@@ -180,6 +180,10 @@
       <span class="field-label">Бросаю — считать дни без</span>
       <button class="switch" id="quit-switch" type="button" role="switch" aria-checked="false" aria-label="Бросаю — считать дни"><i aria-hidden="true"></i></button>
     </div>
+    <label class="field" id="quit-date-field" hidden>
+      <span class="field-label">Бросаю с какого числа</span>
+      <input id="quit-date" type="date">
+    </label>
     <div class="field">
       <span class="field-label">Иконка</span>
       <div class="chips" id="emoji-chips"></div>
@@ -207,6 +211,10 @@
       <button class="icon-btn ghost" type="button" data-close aria-label="Закрыть">×</button>
     </div>
     <p class="hint" id="hb-goal">—</p>
+    <label class="field" id="hb-quit-field" hidden>
+      <span class="field-label">Бросаю с какого числа</span>
+      <input id="hb-quit-date" type="date">
+    </label>
     <label class="field">
       <span class="field-label">Заметка за сегодня</span>
       <textarea id="hb-note" maxlength="140" placeholder="Как прошёл день?"></textarea>

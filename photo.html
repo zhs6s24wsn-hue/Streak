@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Streak · картинка 640×360</title>
+<title>Привычки · картинка 640×360</title>
 <style>
   :root { color-scheme: dark; }
   body {
@@ -26,7 +26,7 @@
 </head>
 <body>
 <h1>Картинка для мини-приложения</h1>
-<img id="pic" alt="Обложка «Streak» 640 на 360">
+<img id="pic" alt="Обложка «Привычки» 640 на 360">
 <button id="share" type="button">Поделиться · Сохранить в Фото</button>
 <button id="save" type="button" class="ghost">Скачать файлом</button>
 <p id="tip">Не сохраняется? Зажмите картинку и выберите «Сохранить в Фото».</p>
@@ -40,60 +40,107 @@
   const W = 640;
   const H = 360;
   const font = (weight, size) =>
-    weight + ' ' + size + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    weight + ' ' + size + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, ' +
+    '"Apple Color Emoji", "Segoe UI Emoji", sans-serif';
 
-  // Фон: почти чёрный с синим свечением.
+  // Скруглённый прямоугольник: roundRect знает не каждый Safari, поэтому свой.
+  function round(x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
+  // Светлый фон: персиковый градиент и два мягких пятна — не тёмное кольцо, как раньше.
   const bg = g.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#0b1626');
-  bg.addColorStop(0.55, '#05080f');
-  bg.addColorStop(1, '#02040a');
+  bg.addColorStop(0, '#fff6ec');
+  bg.addColorStop(0.55, '#ffeef4');
+  bg.addColorStop(1, '#eef4ff');
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
 
-  const glow = g.createRadialGradient(200, 150, 20, 200, 150, 300);
-  glow.addColorStop(0, 'rgba(47, 129, 247, .38)');
-  glow.addColorStop(1, 'rgba(47, 129, 247, 0)');
-  g.fillStyle = glow;
+  const warm = g.createRadialGradient(560, 10, 10, 560, 10, 250);
+  warm.addColorStop(0, 'rgba(255, 176, 120, .42)');
+  warm.addColorStop(1, 'rgba(255, 176, 120, 0)');
+  g.fillStyle = warm;
   g.fillRect(0, 0, W, H);
 
-  // Кольцо с галочкой.
-  const cx = 200;
-  const cy = 180;
-  g.lineWidth = 14;
-  g.strokeStyle = 'rgba(255, 255, 255, .08)';
-  g.lineCap = 'round';
-  g.beginPath();
-  g.arc(cx, cy, 76, 0, Math.PI * 2);
-  g.stroke();
+  const cool = g.createRadialGradient(50, 350, 10, 50, 350, 230);
+  cool.addColorStop(0, 'rgba(120, 190, 255, .32)');
+  cool.addColorStop(1, 'rgba(120, 190, 255, 0)');
+  g.fillStyle = cool;
+  g.fillRect(0, 0, W, H);
 
-  const ring = g.createLinearGradient(cx - 76, cy - 76, cx + 76, cy + 76);
-  ring.addColorStop(0, '#5eb0ff');
-  ring.addColorStop(1, '#1d6fe0');
-  g.strokeStyle = ring;
-  g.beginPath();
-  g.arc(cx, cy, 76, Math.PI * 0.62, Math.PI * 2.16);
-  g.stroke();
+  // Слева: подпись, большое число серии и обещание внизу.
+  g.fillStyle = '#b08968';
+  g.font = font(700, 15);
+  g.fillText('ТРЕКЕР ПРИВЫЧЕК', 44, 62);
 
-  g.strokeStyle = '#ffffff';
-  g.lineWidth = 16;
-  g.beginPath();
-  g.moveTo(cx - 34, cy + 2);
-  g.lineTo(cx - 8, cy + 30);
-  g.lineTo(cx + 40, cy - 28);
-  g.stroke();
+  g.fillStyle = '#2a2118';
+  g.font = font(800, 112);
+  g.fillText('12', 40, 188);
 
-  // Название и подпись.
-  g.fillStyle = '#ffffff';
-  g.font = font(700, 62);
-  g.fillText('Streak', 330, 168);
+  const line = g.createLinearGradient(44, 200, 146, 200);
+  line.addColorStop(0, '#ff9f6b');
+  line.addColorStop(1, '#ff7aa8');
+  g.fillStyle = line;
+  round(44, 200, 102, 7, 3.5);
+  g.fill();
 
-  g.fillStyle = '#8b98a8';
-  g.font = font(400, 24);
-  g.fillText('трекер привычек', 332, 208);
+  g.fillStyle = '#8c7a68';
+  g.font = font(500, 22);
+  g.fillText('дней подряд', 44, 238);
 
-  g.fillStyle = '#2f81f7';
-  g.font = font(600, 20);
-  g.fillText('30 секунд в день', 332, 262);
+  g.fillStyle = '#a3907c';
+  g.font = font(500, 18);
+  g.fillText('30 секунд в день', 44, 336);
+
+  // Справа: три карточки привычек — карточки вместо кольца с галочкой.
+  const rows = [
+    { icon: '📖', name: 'Чтение', color: '#3b82f6', tint: '#e6f0ff' },
+    { icon: '💧', name: 'Вода', color: '#14b8a6', tint: '#e0faf6' },
+    { icon: '🏃', name: 'Зарядка', color: '#f59e0b', tint: '#fff3da' }
+  ];
+  const x = 300;
+  const w = 296;
+  const h = 64;
+
+  rows.forEach((row, i) => {
+    const y = 84 + i * 76;
+
+    g.save();
+    g.shadowColor = 'rgba(120, 86, 60, .16)';
+    g.shadowBlur = 18;
+    g.shadowOffsetY = 8;
+    g.fillStyle = 'rgba(255, 255, 255, .92)';
+    round(x, y, w, h, 20);
+    g.fill();
+    g.restore();
+
+    g.fillStyle = row.tint;
+    g.beginPath();
+    g.arc(x + 32, y + h / 2, 18, 0, Math.PI * 2);
+    g.fill();
+
+    g.fillStyle = '#2a2118';
+    g.font = font(400, 19);
+    g.textAlign = 'center';
+    g.fillText(row.icon, x + 32, y + h / 2 + 7);
+
+    g.textAlign = 'left';
+    g.fillStyle = '#3a2f26';
+    g.font = font(600, 21);
+    g.fillText(row.name, x + 62, y + h / 2 + 8);
+
+    g.fillStyle = row.color;
+    g.font = font(700, 21);
+    g.textAlign = 'right';
+    g.fillText('✓', x + w - 22, y + h / 2 + 8);
+    g.textAlign = 'left';
+  });
 
   const img = document.getElementById('pic');
   img.src = canvas.toDataURL('image/png');
@@ -105,10 +152,10 @@
   document.getElementById('share').addEventListener('click', async () => {
     const blob = await toBlob();
     if (!blob) { tip.textContent = 'Зажмите картинку выше и выберите «Сохранить в Фото».'; return; }
-    const file = new File([blob], 'streak-640x360.png', { type: 'image/png' });
+    const file = new File([blob], 'privychki-640x360.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: 'Streak 640×360' });
+        await navigator.share({ files: [file], title: 'Привычки 640×360' });
         return;
       } catch (err) {
         if (err && err.name === 'AbortError') return;
@@ -122,7 +169,7 @@
     if (!blob) { tip.textContent = 'Зажмите картинку выше и выберите «Сохранить в Фото».'; return; }
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = 'streak-640x360.png';
+    link.download = 'privychki-640x360.png';
     document.body.appendChild(link);
     link.click();
     link.remove();

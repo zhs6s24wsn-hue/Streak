@@ -580,10 +580,12 @@
   }
 
   function render() {
-    renderToday();
-    renderQuit();
-    renderStats();
-    renderSettings();
+    // Перерисовываем только открытую вкладку: отметка не перебирает статистику с сеткой и отказы,
+    // и экран не дёргается. Остальные вкладки рисуются при переключении на них.
+    if (tab === 'today') renderToday();
+    else if (tab === 'quit') renderQuit();
+    else if (tab === 'stats') renderStats();
+    else renderSettings();
   }
 
   function renderQuit() {
@@ -1295,6 +1297,10 @@
     haptic('pick');
     tab = name;
     if (name === 'today' || name === 'quit') listStagger = true;
+    if (name === 'today') renderToday();
+    else if (name === 'quit') renderQuit();
+    else if (name === 'stats') renderStats();
+    else renderSettings();
     TABS.forEach((t) => { el('tab-' + t).hidden = t !== name; });
     const panel = el('tab-' + name);
     panel.style.setProperty('--dir', String(dir));
@@ -1416,6 +1422,7 @@
   let dragCard = null;
   let dragStartY = 0;
   let dragLastY = 0;
+  let dragRaf = 0;
 
   function bindSheetDrag() {
     document.querySelectorAll('.sheet-card').forEach((card) => {
@@ -1431,17 +1438,25 @@
       card.addEventListener('touchmove', (event) => {
         if (dragCard !== card) return;
         dragLastY = event.touches[0].clientY;
-        const dy = Math.max(0, dragLastY - dragStartY);
-        card.style.transform = dy ? 'translateY(' + dy + 'px)' : '';
+        // Пишем в кадр, а не на каждое движение пальца: так шторка не дёргается.
+        if (dragRaf) return;
+        dragRaf = requestAnimationFrame(() => {
+          dragRaf = 0;
+          if (dragCard !== card) return;
+          const dy = Math.max(0, dragLastY - dragStartY);
+          card.style.transform = dy ? 'translateY(' + dy + 'px)' : '';
+        });
       }, { passive: true });
 
       card.addEventListener('touchend', () => {
         if (dragCard !== card) return;
+        const moved = dragLastY - dragStartY;
         dragCard = null;
+        if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
         card.style.transition = '';
         card.style.transform = '';
-        if (dragLastY - dragStartY > 90) closeSheets();
-        haptic('pick');
+        if (moved > 90) closeSheets();
+        if (moved > 4) haptic('pick');
       });
     });
   }

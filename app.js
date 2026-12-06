@@ -1009,11 +1009,10 @@
     el('hb-quit-date').value = habit.quitAt ? dayValue(habit.quitAt) : '';
     el('hb-note').value = habit.notes[keyOf(new Date())] || '';
     el('hb-time').value = habit.remindAt || '';
-    el('hb-time').disabled = !state.pro;
-    el('hb-pro-tag').hidden = state.pro;
-    el('hb-remind-hint').textContent = state.pro
-      ? 'Время сохраняется на устройстве. Отправку в это время включит сервер.'
-      : 'Напоминание в своё время доступно в PRO.';
+    // Время доступно всем: напоминание шлёт сервер, а без него — Календарь телефона.
+    el('hb-remind-hint').textContent = habit.remindAt
+      ? 'Календарь телефона напомнит каждый день в это время, сервер — при подключении.'
+      : 'Выберите время: напоминание можно добавить в Календарь телефона — без бота и сервера.';
     renderHabitSheet();
     openSheet('sheet-habit');
   }
@@ -1084,12 +1083,73 @@
     const key = keyOf(new Date());
     if (note) habit.notes[key] = note; else delete habit.notes[key];
     if (habit.quitAt) habit.quitAt = Math.min(parseDay(el('hb-quit-date').value), Date.now());
-    if (state.pro) habit.remindAt = el('hb-time').value || '';
+    habit.remindAt = el('hb-time').value || '';
     save();
     render();
     closeSheets();
     haptic('done');
     toast('Сохранено');
+  }
+
+  /* ---------- напоминание без бота: Календарь телефона ---------- */
+  // Событие на каждый день в выбранное время: Календарь напомнит сам, бот не нужен.
+  function calendarFile(habit) {
+    const at = /^(\d{2}):(\d{2})$/.exec(habit.remindAt || '');
+    if (!at) return '';
+    const now = new Date();
+    const pad = (n) => (n < 10 ? '0' : '') + n;
+    const stamp = now.getUTCFullYear() + pad(now.getUTCMonth() + 1) + pad(now.getUTCDate()) + 'T' +
+      pad(now.getUTCHours()) + pad(now.getUTCMinutes()) + pad(now.getUTCSeconds()) + 'Z';
+    // Время без часового пояса: Календарь поймёт его как местное, а не чужое.
+    const start = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + 'T' + at[1] + at[2] + '00';
+    const clean = (text) => String(text).replace(/[\\;,]/g, ' ');
+    return [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Streak//Habit//RU',
+      'CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      'UID:' + habit.id + '@streak',
+      'DTSTAMP:' + stamp,
+      'DTSTART:' + start,
+      'DURATION:PT5M',
+      'RRULE:FREQ=DAILY',
+      'SUMMARY:' + clean(habit.name),
+      'DESCRIPTION:Привычка из «Стрика»: отметьте её, и серия растёт.',
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:' + clean(habit.name),
+      'TRIGGER:-PT0M',
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR',
+      ''
+    ].join('\r\n');
+  }
+
+  async function addToCalendar() {
+    const habit = findHabit(editingId);
+    if (!habit) return;
+    const text = calendarFile({ id: habit.id, name: habit.name, remindAt: el('hb-time').value || habit.remindAt });
+    if (!text) { toast('Сначала выберите время'); return; }
+
+    const file = new File([text], 'streak-' + habit.id + '.ics', { type: 'text/calendar' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'Напоминание' });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+    toast('Файл .ics: откройте его и добавьте событие в Календарь');
   }
 
   /* ---------- итоги недели ---------- */
@@ -1508,6 +1568,7 @@
       haptic('pick');
     });
     el('hb-save').addEventListener('click', saveHabit);
+    el('hb-cal').addEventListener('click', addToCalendar);
     el('hb-freeze').addEventListener('click', onFreeze);
     el('recap-share').addEventListener('click', shareRecap);
 

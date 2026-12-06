@@ -13,53 +13,53 @@
     font: 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
   h1 { margin: 0; font-size: 18px; font-weight: 600; }
-  p { margin: 0; max-width: 420px; text-align: center; font-size: 13px; color: #8e8e93; }
+  p { margin: 0; max-width: 440px; text-align: center; font-size: 13px; line-height: 1.45; color: #8e8e93; }
+  p a { color: #5eb0ff; }
+  /* Картинку можно удержать пальцем: так система отдаёт её в «Файлы». */
   img { width: min(320px, 60vw); height: auto; border-radius: 50%; display: block; background: #07122a; }
-  button {
-    width: min(420px, 100%); min-height: 52px; border: 0; border-radius: 16px;
-    background: #2f81f7; color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+  a.btn {
+    width: min(440px, 100%); min-height: 52px; border-radius: 16px; box-sizing: border-box;
+    display: grid; place-items: center; text-decoration: none; font-weight: 600;
+    background: #2f81f7; color: #fff;
   }
-  button.ghost { background: transparent; border: 1px solid #2f81f7; color: #5eb0ff; }
-  button:active { opacity: .85; }
+  a.btn.ghost { background: transparent; border: 1px solid #2f81f7; color: #5eb0ff; }
+  a.btn:active { opacity: .85; }
 </style>
 </head>
 <body>
 <h1>Иконка Streak</h1>
-<img id="pic" src="icon.svg" alt="Иконка Streak">
-<button id="big" type="button">Скачать 1024×1024 PNG</button>
-<button id="small" type="button" class="ghost">Скачать 512×512 для бота</button>
-<p>Векторная, поэтому остаётся резкой в любом размере. Загружайте в BotFather именно файлом, не скриншотом.</p>
+<img id="pic" src="icon-1024.png" alt="Иконка Streak — удерживайте, чтобы сохранить">
+<a class="btn" id="a512" href="icon-512.png" download="streak-512.png">Сохранить 512×512</a>
+<a class="btn ghost" id="a1024" href="icon-1024.png" download="streak-1024.png">Сохранить 1024×1024</a>
+<p>Кнопка не сохранила — удерживайте палец на картинке, затем «Поделиться» → «Сохранить в Файлы».
+Открыть файл напрямую: <a href="icon-512.png">512</a> · <a href="icon-1024.png">1024</a>.</p>
 
 <script>
 (() => {
-  // Источник — icon.svg. Рисуем его в PNG нужного размера, а не растягиваем картинку.
-  const img = document.getElementById('pic');
-
-  img.addEventListener('error', () => {
-    img.removeAttribute('src');
-    img.alt = 'Не удалось загрузить icon.svg';
-  });
-
-  function download(target) {
-    const out = document.createElement('canvas');
-    out.width = target;
-    out.height = target;
-    const g = out.getContext('2d');
-    g.drawImage(img, 0, 0, target, target);
-    out.toBlob((blob) => {
-      if (!blob) return;
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = 'streak-' + target + '.png';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(link.href), 4000);
-    }, 'image/png');
+  // В браузере Telegram и в Safari ссылка <a download> файл не сохраняет,
+  // поэтому сначала пробуем системное «Поделиться» — оттуда он уходит в «Файлы».
+  function share(href, name) {
+    if (!navigator.canShare) return Promise.resolve(false);
+    return fetch(href)
+      .then((res) => res.blob())
+      .then((blob) => {
+        const file = new File([blob], name, { type: 'image/png' });
+        if (!navigator.canShare({ files: [file] })) return false;
+        return navigator.share({ files: [file], title: 'Иконка Streak' }).then(() => true);
+      })
+      .catch((err) => err && err.name === 'AbortError');
   }
 
-  document.getElementById('big').addEventListener('click', () => download(1024));
-  document.getElementById('small').addEventListener('click', () => download(512));
+  [['a512', 'streak-512.png'], ['a1024', 'streak-1024.png']].forEach(([id, name]) => {
+    const link = document.getElementById(id);
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      share(link.getAttribute('href'), name).then((done) => {
+        // Не вышло поделиться — открываем PNG: его сохраняют удержанием пальца.
+        if (!done) location.assign(link.getAttribute('href'));
+      });
+    });
+  });
 })();
 </script>
 </body>

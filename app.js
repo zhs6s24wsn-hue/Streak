@@ -556,6 +556,16 @@
     return Boolean(tg && tg.isFullscreen);
   }
 
+  let fullAsked = false;
+
+  // Полный экран просим один раз и только после касания — иначе Telegram откажет.
+  function askFullscreen() {
+    if (fullAsked || !tg || !tg.requestFullscreen || tg.isFullscreen) return;
+    fullAsked = true;
+    try { tg.requestFullscreen(); } catch (err) { /* старые клиенты */ }
+    setTimeout(syncFullscreen, 500);
+  }
+
   // В полном экране шапки Telegram нет: сверху «язычок», потяните вниз — выход.
   function bindGrip() {
     const grip = el('full-grip');
@@ -1307,12 +1317,12 @@
       if (tg.onEvent) tg.onEvent('themeChanged', applyScheme);
       if (tg.BackButton) tg.BackButton.onClick(onBack);
       if (tg.onEvent) tg.onEvent('fullscreenChanged', syncFullscreen);
-      // В режиме «Полный экран» в BotFather просим его один раз при запуске.
-      if (tg.requestFullscreen && !tg.isFullscreen) {
-        setTimeout(() => { try { tg.requestFullscreen(); } catch (err) { /* старые клиенты */ } }, 600);
-      }
+      if (tg.onEvent) tg.onEvent('viewportChanged', syncFullscreen);
+      // Telegram принимает запрос полного экрана только после касания — просим и так, и по первому тапу.
+      document.addEventListener('pointerdown', askFullscreen, { once: true, passive: true });
     }
     bindGrip();
+    askFullscreen();
     syncFullscreen();
 
     el('paywall-lead').textContent = 'В бесплатной версии — ' + cfg.freeLimit + ' привычки. PRO снимает лимит.';

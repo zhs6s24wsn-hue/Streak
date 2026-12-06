@@ -672,3 +672,7 @@ html.is-full .app { padding-top: calc(6px + env(safe-area-inset-top)); }
 .full-grip.is-drag { opacity: 1; }
 html.is-full .full-grip { display: grid; }
 html.is-full .app { padding-top: calc(22px + env(safe-area-inset-top)); }
+
+
+/* Шапка Telegram уже даёт отступ — свой сверху не удваиваем. */
+html:not(.is-full) .app { padding-top: calc(8px + env(safe-area-inset-top)); }

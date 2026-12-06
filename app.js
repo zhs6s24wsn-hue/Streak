@@ -81,6 +81,7 @@
   const MILESTONES = [3, 7, 14, 30, 50, 100, 365];
   let quitTimer = 0;
   let quitImageUrl = '';
+  let quitHeroId = '';
   let burstId = '';
   let recapUrl = '';
 
@@ -566,7 +567,17 @@
     el('quit-list').classList.toggle('is-fresh', listStagger);
     listStagger = false;
 
-    const hero = habits[0] || null;
+    // Если отказов несколько, сверху переключатель — кольцо показывает выбранный.
+    if (!habits.some((habit) => habit.id === quitHeroId)) quitHeroId = habits[0] ? habits[0].id : '';
+    const hero = habits.find((habit) => habit.id === quitHeroId) || null;
+
+    el('quit-picker').hidden = habits.length < 2;
+    el('quit-picker').innerHTML = habits.map((habit) => {
+      const on = Boolean(hero && habit.id === hero.id);
+      return '<button type="button" class="pick' + (on ? ' on' : '') + '" data-quit-pick="' + habit.id + '" style="--c:' + habit.color + '" role="tab" aria-selected="' + on + '">' +
+        '<span>' + esc(habit.name) + '</span><b>' + quitDays(habit) + '</b></button>';
+    }).join('');
+
     el('quit-hero').hidden = !hero;
     if (!hero) return;
 
@@ -924,8 +935,9 @@
     const input = el('q-name');
     const name = input.value.trim();
     if (!name) { input.focus(); toast('Введите название'); return; }
+    const id = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     state.habits.push({
-      id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      id: id,
       name: name.slice(0, 40),
       icon: qform.icon,
       color: qform.color,
@@ -940,6 +952,7 @@
       quitBest: 0,
       createdAt: Date.now()
     });
+    quitHeroId = id;
     input.value = '';
     save();
     render();
@@ -1395,6 +1408,15 @@
     });
     el('q-save').addEventListener('click', addQuit);
     el('quit-share').addEventListener('click', shareQuit);
+    el('quit-picker').addEventListener('click', (event) => {
+      const pick = event.target.closest('[data-quit-pick]');
+      if (!pick) return;
+      const id = pick.getAttribute('data-quit-pick');
+      if (id === quitHeroId) return;
+      quitHeroId = id;
+      renderQuit();
+      haptic('pick');
+    });
     el('q-name').addEventListener('keydown', (event) => { if (event.key === 'Enter') addQuit(); });
     el('q-icons').addEventListener('click', (event) => {
       const chip = event.target.closest('[data-qicon]');

@@ -27,8 +27,8 @@ Actions → **Supabase** → Run workflow. Шаги ниже можно чита
 ## Шаг 1. Бот у @BotFather
 
 1. Откройте [@BotFather](https://t.me/BotFather) → `/newbot`.
-2. Имя для людей: `Streak`.
-3. Юзернейм: например `streak_habits_bot` (должен заканчиваться на `bot` и быть свободным).
+2. Имя для людей: `Track`.
+3. Юзернейм: например `track_habits_bot` (должен заканчиваться на `bot` и быть свободным).
 4. BotFather пришлёт токен вида `1234567890:AAH...`. **Сохраните его**: он нужен в шаге 4
    и его нельзя никому показывать, в том числе мне и в GitHub.
 
@@ -40,13 +40,13 @@ Actions → **Supabase** → Run workflow. Шаги ниже можно чита
 
 ## Шаг 2. Мини-приложение в BotFather
 
-1. `/newapp` → выберите бота → название `Streak`.
+1. `/newapp` → выберите бота → название `Track`.
 2. Описание: «Трекер привычек: серии, заморозки, статистика».
 3. Фото 640×360: откройте `/photo.html` в превью, нажмите «Скачать PNG 640×360» и
    загрузите этот файл. (Файл [photo.html](../photo.html) лежит в проекте, картинка
    рисуется на месте — можно поменять текст прямо там.)
 4. Web App URL: `https://zhs6s24wsn-hue.github.io/Streak/`
-5. Short name: `streak` — от него будет ссылка `t.me/streak_habits_bot/streak`.
+5. Short name: `track` — от него будет ссылка `t.me/streak_habits_bot/track`.
 6. BotFather спросит про кнопку меню — согласитесь, чтобы приложение открывалось из чата.
 
 Проверка: откройте бота в Telegram и нажмите кнопку меню — приложение должно открыться
@@ -210,9 +210,7 @@ $job$);
 4. Actions → **Supabase** → **Run workflow**: он поставит секреты, выложит функции, поставит вебхук
    на новый токен и впишет `apiUrl` и `botUsername` (его workflow узнаёт сам через `getMe`).
 5. В BotFather ещё раз `/newapp` → новый бот → название `Привычки` → та же ссылка на приложение
-   `https://zhs6s24wsn-hue.github.io/Streak/` и то же фото ([photo.html](../photo.html)); тексты
-   для `/setdescription`, `/setabouttext`, `/setcommands` и `/setuserpic` — готовые в
-   [BOT-TEXTS.md](../BOT-TEXTS.md).
+   `https://zhs6s24wsn-hue.github.io/Streak/` и то же фото ([photo.html](../photo.html)); тексты для `/setdescription`, `/setabouttext` и `/setcommands` — готовые в [BOT-TEXTS.md](../BOT-TEXTS.md), `/setuserpic` — файл [icon-512.png](../icon-512.png).
 
 Что при этом не потеряется:
 

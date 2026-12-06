@@ -30,7 +30,8 @@
   --shadow: none;
 }
 
-html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+/* touch-action без масштаба: двумя пальцами экран больше не приближается. */
+html { -webkit-text-size-adjust: 100%; background: var(--bg); touch-action: pan-x pan-y; }
 
 body {
   margin: 0;

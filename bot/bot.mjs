@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Бот «Стрик»: ежедневное напоминание, оплата PRO в Telegram Stars и API для мини-приложения.
+ * Бот «Track»: ежедневное напоминание, оплата PRO в Telegram Stars и API для мини-приложения.
  * Без зависимостей: нужен Node 18+ (нативные fetch, node:http и node:crypto).
  *
  * Запуск:
@@ -157,7 +157,7 @@ async function onPaid(chatId, payment) {
     text: plan === 'lifetime'
       ? 'PRO навсегда включён. Все привычки, 3 заморозки в месяц и своё время напоминаний — твои. Спасибо!'
       : 'PRO на месяц включён до ' + untilLabel(until) + '. Он продлится сам, если не отменить.',
-    reply_markup: appButton('Открыть «Стрик»'),
+    reply_markup: appButton('Открыть «Track»'),
     link_preview_options: { is_disabled: true }
   });
 }
@@ -201,7 +201,7 @@ async function handleUpdate(update) {
   await call('sendMessage', {
     chat_id: chatId,
     text: [
-      'Привет! Это «Стрик» — трекер привычек на 30 секунд в день.',
+      'Привет! Это «Track» — трекер привычек на 30 секунд в день.',
       '',
       'Как это работает:',
       '1. Добавьте одну привычку — чтение, вода или зарядка.',
@@ -213,7 +213,7 @@ async function handleUpdate(update) {
       '',
       'Нажмите кнопку ниже, чтобы начать.'
     ].join('\n'),
-    reply_markup: appButton('Открыть «Стрик»'),
+    reply_markup: appButton('Открыть «Track»'),
     link_preview_options: { is_disabled: true }
   });
 }
@@ -293,7 +293,7 @@ function readBody(req) {
 function makeInvoice(user, plan) {
   const lifetime = plan === 'lifetime';
   const request = {
-    title: lifetime ? 'Стрик PRO навсегда' : 'Стрик PRO на месяц',
+    title: lifetime ? 'Track PRO навсегда' : 'Track PRO на месяц',
     description: lifetime
       ? 'Все привычки, 3 заморозки в месяц и своё время напоминаний. Один платёж, без продлений.'
       : 'Все привычки, 3 заморозки в месяц и своё время напоминаний. Продлевается каждый месяц.',

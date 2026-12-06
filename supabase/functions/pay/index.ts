@@ -95,7 +95,7 @@ function statusOf(row) {
 async function createInvoice(userId, plan) {
   const lifetime = plan === 'lifetime';
   const request = {
-    title: lifetime ? 'Стрик PRO навсегда' : 'Стрик PRO на месяц',
+    title: lifetime ? 'Track PRO навсегда' : 'Track PRO на месяц',
     description: lifetime
       ? 'Все привычки, 3 заморозки в месяц и своё время напоминаний. Один платёж, без продлений.'
       : 'Все привычки, 3 заморозки в месяц и своё время напоминаний. Продлевается каждый месяц.',

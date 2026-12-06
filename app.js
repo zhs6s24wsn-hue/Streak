@@ -1,4 +1,4 @@
-/* Стрик — трекер привычек для Telegram. Без сборки и без зависимостей. */
+/* Track — трекер привычек для Telegram. Без сборки и без зависимостей. */
 (() => {
   'use strict';
 
@@ -669,7 +669,7 @@
     const blob = await drawQuitImage(hero);
     if (!blob) { toast('Не удалось собрать картинку'); return; }
 
-    const file = new File([blob], 'streak-quit.png', { type: 'image/png' });
+    const file = new File([blob], 'track-quit.png', { type: 'image/png' });
     const days = quitDays(hero);
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
@@ -705,7 +705,7 @@
 
     g.fillStyle = hint;
     g.font = font(600, 46);
-    g.fillText('СТРИК · ДНИ БЕЗ', 80, 130);
+    g.fillText('TRACK · ДНИ БЕЗ', 80, 130);
 
     g.fillStyle = ink;
     g.font = font(800, 300);
@@ -733,7 +733,7 @@
 
     g.fillStyle = hint;
     g.font = font(400, 34);
-    g.fillText('Стрик · трекер привычек в Telegram', 80, H - 90);
+    g.fillText('Track · трекер привычек в Telegram', 80, H - 90);
 
     return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
   }
@@ -1111,16 +1111,16 @@
     return [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Streak//Habit//RU',
+      'PRODID:-//Track//Habit//RU',
       'CALSCALE:GREGORIAN',
       'BEGIN:VEVENT',
-      'UID:' + habit.id + '@streak',
+      'UID:' + habit.id + '@track',
       'DTSTAMP:' + stamp,
       'DTSTART:' + start,
       'DURATION:PT5M',
       'RRULE:FREQ=DAILY',
       'SUMMARY:' + clean(habit.name),
-      'DESCRIPTION:Привычка из «Стрика»: отметьте её, и серия растёт.',
+      'DESCRIPTION:Привычка из «Track»: отметьте её, и серия растёт.',
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
       'DESCRIPTION:' + clean(habit.name),
@@ -1138,7 +1138,7 @@
     const text = calendarFile({ id: habit.id, name: habit.name, remindAt: el('hb-time').value || habit.remindAt });
     if (!text) { toast('Сначала выберите время'); return; }
 
-    const file = new File([text], 'streak-' + habit.id + '.ics', { type: 'text/calendar' });
+    const file = new File([text], 'track-' + habit.id + '.ics', { type: 'text/calendar' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: 'Напоминание' });
@@ -1204,7 +1204,7 @@
 
     g.fillStyle = hint;
     g.font = font(500, 40);
-    g.fillText('СТРИК · ИТОГИ НЕДЕЛИ', 80, 120);
+    g.fillText('TRACK · ИТОГИ НЕДЕЛИ', 80, 120);
 
     g.fillStyle = ink;
     g.font = font(700, 120);
@@ -1242,7 +1242,7 @@
     g.fillText('Лучшая серия: ' + r.top.n + ' ' + (r.top.habit ? unitOf(r.top.habit, r.top.n) : ''), 80, H - 140);
     g.fillStyle = hint;
     g.font = font(400, 34);
-    g.fillText('Стрик · трекер привычек в Telegram', 80, H - 80);
+    g.fillText('Track · трекер привычек в Telegram', 80, H - 80);
 
     return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
   }
@@ -1260,7 +1260,7 @@
   async function shareRecap() {
     const blob = await drawRecap(weekRecap());
     if (!blob) { toast('Не удалось собрать картинку'); return; }
-    const file = new File([blob], 'streak-week.png', { type: 'image/png' });
+    const file = new File([blob], 'track-week.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: 'Итоги недели', text: 'Мои привычки за неделю' });
@@ -1279,7 +1279,7 @@
     const link = cfg.botUsername
       ? 'https://t.me/' + cfg.botUsername + (ref ? '?startapp=' + ref : '')
       : location.origin + location.pathname;
-    const text = 'Отмечаю привычки в «Стрике» — 30 секунд в день. Присоединяйся:';
+    const text = 'Отмечаю привычки в «Track» — 30 секунд в день. Присоединяйся:';
 
     if (tg && tg.openTelegramLink) {
       tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text));
@@ -1864,10 +1864,21 @@
     renderChips();
     render();
     bind();
+    lockZoom();
     syncBackButton();
     if (cloudReady()) cloudSync();
     // Заставка держится ~2.9 с; приветствие показываем сразу после неё.
     if (!state.onboarded) setTimeout(showWelcome, 2900);
+  }
+
+  // Приближать и отдалять двумя пальцами нельзя: жест ломал раскладку экрана.
+  function lockZoom() {
+    ['gesturestart', 'gesturechange'].forEach((type) => {
+      document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+    });
+    document.addEventListener('touchmove', (event) => {
+      if (event.touches.length > 1) event.preventDefault();
+    }, { passive: false });
   }
 
   init();

@@ -79,7 +79,7 @@ async function onPaid(chatId, payment) {
     text: plan === 'lifetime'
       ? 'PRO навсегда включён. Все привычки, 3 заморозки в месяц и своё время напоминаний — твои. Спасибо!'
       : 'PRO на месяц включён до ' + untilLabel(until) + '. Он продлится сам, если не отменить.',
-    reply_markup: appButton('Открыть «Стрик»'),
+    reply_markup: appButton('Открыть «Track»'),
     link_preview_options: { is_disabled: true }
   });
 }
@@ -203,7 +203,7 @@ async function handleUpdate(update) {
     await tg('sendMessage', {
       chat_id: chatId,
       text: 'Помощь по оплате: напишите сюда, что случилось, и номер платежа, если он есть (он в чеке в этом чате). Если PRO не включился после оплаты — вернём Stars на тот же аккаунт. Отвечаем в течение пары дней.',
-      reply_markup: appButton('Открыть «Стрик»'),
+      reply_markup: appButton('Открыть «Track»'),
       link_preview_options: { is_disabled: true }
     });
     return;
@@ -212,13 +212,13 @@ async function handleUpdate(update) {
   if (command === 'start' || command === 'help' || command === 'привет') {
     // Кнопки собираем по одной: пустая ссылка ломает всю клавиатуру.
     const buttons = [];
-    if (WEBAPP_URL) buttons.push([{ text: 'Открыть «Стрик»', web_app: { url: WEBAPP_URL } }]);
-    if (SITE) buttons.push([{ text: 'Что умеет «Стрик»', url: SITE + '/terms.html' }]);
+    if (WEBAPP_URL) buttons.push([{ text: 'Открыть «Track»', web_app: { url: WEBAPP_URL } }]);
+    if (SITE) buttons.push([{ text: 'Что умеет «Track»', url: SITE + '/terms.html' }]);
 
     await tg('sendMessage', {
       chat_id: chatId,
       text: [
-        'Привет! Это «Стрик» — трекер привычек на 30 секунд в день.',
+        'Привет! Это «Track» — трекер привычек на 30 секунд в день.',
         '',
         'Как это работает:',
         '1. Добавьте одну привычку — чтение, вода или зарядка.',

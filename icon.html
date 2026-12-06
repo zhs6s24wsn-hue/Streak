@@ -2,8 +2,8 @@
 <html lang="ru" data-scheme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Streak · иконка в высоком качестве</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Track · иконка в высоком качестве</title>
 <style>
   :root { color-scheme: dark; }
   body {
@@ -27,10 +27,10 @@
 </style>
 </head>
 <body>
-<h1>Иконка Streak</h1>
-<img id="pic" src="icon-1024.png" alt="Иконка Streak — удерживайте, чтобы сохранить">
-<a class="btn" id="a512" href="icon-512.png" download="streak-512.png">Сохранить 512×512</a>
-<a class="btn ghost" id="a1024" href="icon-1024.png" download="streak-1024.png">Сохранить 1024×1024</a>
+<h1>Иконка Track</h1>
+<img id="pic" src="icon-1024.png" alt="Иконка Track — удерживайте, чтобы сохранить">
+<a class="btn" id="a512" href="icon-512.png" download="track-512.png">Сохранить 512×512</a>
+<a class="btn ghost" id="a1024" href="icon-1024.png" download="track-1024.png">Сохранить 1024×1024</a>
 <p>Кнопка не сохранила — удерживайте палец на картинке, затем «Поделиться» → «Сохранить в Файлы».
 Открыть файл напрямую: <a href="icon-512.png">512</a> · <a href="icon-1024.png">1024</a>.</p>
 
@@ -45,12 +45,12 @@
       .then((blob) => {
         const file = new File([blob], name, { type: 'image/png' });
         if (!navigator.canShare({ files: [file] })) return false;
-        return navigator.share({ files: [file], title: 'Иконка Streak' }).then(() => true);
+        return navigator.share({ files: [file], title: 'Иконка Track' }).then(() => true);
       })
       .catch((err) => err && err.name === 'AbortError');
   }
 
-  [['a512', 'streak-512.png'], ['a1024', 'streak-1024.png']].forEach(([id, name]) => {
+  [['a512', 'track-512.png'], ['a1024', 'track-1024.png']].forEach(([id, name]) => {
     const link = document.getElementById(id);
     link.addEventListener('click', (event) => {
       event.preventDefault();

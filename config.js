@@ -2,7 +2,7 @@
 window.APP_CONFIG = {
   // Логин бота без @, например 'privychki_dney_bot'. Нужен для ссылки-приглашения.
   // Пока пусто — кнопка приглашения делится прямой ссылкой на приложение, она всегда живая.
-  botUsername: '',
+  botUsername: 'streak27_bot',
   // Полный адрес ручки (без него — демо и без синка).
   // Supabase: https://<проект>.supabase.co/functions/v1/pay
   // Свой сервер: https://ваш-бот/api/pay

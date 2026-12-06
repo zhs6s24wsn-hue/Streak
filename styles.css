@@ -779,3 +779,43 @@ html:not(.is-full) .app { padding-top: calc(8px + env(safe-area-inset-top)); }
 
 
 .quit-actions { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+
+
+/* ---------- поле даты на всю ширину и кольцо отказа ---------- */
+input[type="date"] {
+  display: block; width: 100%; min-width: 0;
+  -webkit-appearance: none; appearance: none;
+  text-align: left; line-height: 48px;
+}
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
+
+.quit-hero {
+  display: flex; align-items: center; gap: 16px;
+  margin-top: 16px; padding: 16px;
+  background: var(--card); border-radius: 24px; box-shadow: var(--shadow);
+}
+.quit-hero[hidden] { display: none; }
+
+.quit-ring {
+  --p: 0; position: relative;
+  width: 116px; height: 116px; flex: 0 0 auto;
+  display: grid; place-items: center;
+  transition: --p .5s ease-out;
+}
+.quit-ring::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(var(--c, var(--accent)) calc(var(--p) * 1%), var(--track) 0);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 47px, #000 48px);
+  mask: radial-gradient(circle closest-side, transparent 47px, #000 48px);
+}
+.quit-ring-in { display: grid; place-items: center; align-content: center; text-align: center; padding: 0 8px; }
+.quit-ring-in strong {
+  font-size: 30px; font-weight: 800; line-height: 1;
+  letter-spacing: -.03em; font-family: ui-rounded, var(--font); font-variant-numeric: tabular-nums;
+  color: var(--c, var(--accent));
+}
+.quit-ring-in span { margin-top: 3px; font-size: 11px; color: var(--hint); }
+.quit-hero-side { min-width: 0; display: grid; gap: 8px; }
+.quit-hero-side .best { margin: 0; font-size: 15px; font-weight: 600; }
+.quit-hero-side .pro-line { margin: 0; font-size: 13px; color: var(--hint); }

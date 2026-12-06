@@ -547,6 +547,32 @@
     el('quit-list').innerHTML = habits.map((habit, index) => quitCard(habit, index)).join('');
     el('quit-list').classList.toggle('is-fresh', listStagger);
     listStagger = false;
+
+    // Кольцо: главный отказ, дни и путь до следующей вехи.
+    const hero = habits[0] || null;
+    el('quit-hero').hidden = !hero;
+    if (!hero) return;
+
+    const days = quitDays(hero);
+    const list = QUIT_FACTS[hero.icon] || QUIT_FACTS.cigarette;
+    const next = list.find((item) => item.d > days) || null;
+    const prev = list.filter((item) => item.d <= days).pop();
+    const from = prev ? prev.d : 0;
+    const to = next ? next.d : Math.max(days, 1);
+    const percent = next ? Math.round(((days - from) / (to - from)) * 100) : 100;
+
+    el('quit-ring').style.setProperty('--p', String(percent));
+    el('quit-ring').style.setProperty('--c', hero.color);
+    el('quit-days').textContent = days > 0 ? String(days) : String(quitHours(hero));
+    el('quit-unit').textContent = (days > 0
+      ? plural(days, 'день', 'дня', 'дней')
+      : plural(quitHours(hero), 'час', 'часа', 'часов')) + ' без';
+    el('quit-best').textContent = next
+      ? 'Следующая веха: ' + next.d + ' ' + plural(next.d, 'день', 'дня', 'дней')
+      : 'Все вехи уже позади';
+    el('quit-next').textContent = next
+      ? 'Осталось ' + Math.max(0, next.d - days) + ' ' + plural(next.d - days, 'день', 'дня', 'дней')
+      : 'Ты держишь максимум из списка';
   }
 
   function renderChips() {

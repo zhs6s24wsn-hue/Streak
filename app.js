@@ -80,6 +80,7 @@
   let milestoneTimer = 0;
   const MILESTONES = [3, 7, 14, 30, 50, 100, 365];
   let quitTimer = 0;
+  let quitImageUrl = '';
   let burstId = '';
   let recapUrl = '';
 
@@ -355,7 +356,7 @@
       '</li>';
   }
 
-  /* ---------- отказ: дни без и факты ---------- */
+  /* ---------- отказ: дни без, рекорд, экономия ---------- */
   function quitDays(habit) {
     return Math.max(0, Math.floor((Date.now() - Number(habit.quitAt || 0)) / 86400000));
   }
@@ -364,11 +365,18 @@
     return Math.max(0, Math.floor((Date.now() - Number(habit.quitAt || 0)) / 3600000));
   }
 
-  function quitCounter(habit) {
-    const days = quitDays(habit);
-    if (days > 0) return days + ' ' + plural(days, 'день', 'дня', 'дней');
-    const hours = quitHours(habit);
-    return hours > 0 ? hours + ' ' + plural(hours, 'час', 'часа', 'часов') : 'меньше часа';
+  function money(value) {
+    return Number(value || 0).toLocaleString('ru-RU') + ' ₽';
+  }
+
+  function quitSaved(habit) {
+    return (Number(habit.quitPrice) || 0) * quitDays(habit);
+  }
+
+  // Дата, когда пройдена отметка: от даты отказа плюс её дни.
+  function markDate(habit, mark) {
+    const d = new Date(Number(habit.quitAt) + Number(mark.d) * 86400000);
+    return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' }).format(d);
   }
 
   // Берём последний факт, до которого уже дошёл отказ.
@@ -382,6 +390,7 @@
 
   function quitCard(habit, index) {
     const days = quitDays(habit);
+    const best = Math.max(Number(habit.quitBest) || 0, days);
     const tips = Object.keys(habit.notes || {}).sort();
     const last = tips.length ? habit.notes[tips[tips.length - 1]] : '';
     const cheer = days >= 1 ? ' ' + CHEERS[days % CHEERS.length] : '';
@@ -394,6 +403,7 @@
           '<p class="quit-since" data-quit="' + habit.id + '">' +
             '<em>' + (days > 0 ? days : quitHours(habit)) + '</em> ' + unit + ' без' +
           '</p>' +
+          (best > days ? '<p class="quit-record">Рекорд: ' + best + '</p>' : '') +
         '</div>' +
         '<div class="quit-actions">' +
           '<button class="icon-btn ghost" type="button" data-open="' + habit.id + '" aria-label="Заметка">✎</button>' +
@@ -543,20 +553,27 @@
   function renderQuit() {
     const habits = state.habits.filter((habit) => habit.quitAt)
       .sort((a, b) => Number(b.quitAt) - Number(a.quitAt));
+
+    let bestChanged = false;
+    habits.forEach((habit) => {
+      const days = quitDays(habit);
+      if (days > (Number(habit.quitBest) || 0)) { habit.quitBest = days; bestChanged = true; }
+    });
+    if (bestChanged) saveQuiet();
+
     el('quit-empty').hidden = habits.length > 0;
     el('quit-list').innerHTML = habits.map((habit, index) => quitCard(habit, index)).join('');
     el('quit-list').classList.toggle('is-fresh', listStagger);
     listStagger = false;
 
-    // Кольцо: главный отказ, дни и путь до следующей вехи.
     const hero = habits[0] || null;
     el('quit-hero').hidden = !hero;
     if (!hero) return;
 
     const days = quitDays(hero);
-    const list = QUIT_FACTS[hero.icon] || QUIT_FACTS.cigarette;
-    const next = list.find((item) => item.d > days) || null;
-    const prev = list.filter((item) => item.d <= days).pop();
+    const facts = QUIT_FACTS[hero.icon] || QUIT_FACTS.cigarette;
+    const next = facts.find((item) => item.d > days) || null;
+    const prev = facts.filter((item) => item.d <= days).pop();
     const from = prev ? prev.d : 0;
     const to = next ? next.d : Math.max(days, 1);
     const percent = next ? Math.round(((days - from) / (to - from)) * 100) : 100;
@@ -567,12 +584,127 @@
     el('quit-unit').textContent = (days > 0
       ? plural(days, 'день', 'дня', 'дней')
       : plural(quitHours(hero), 'час', 'часа', 'часов')) + ' без';
-    el('quit-best').textContent = next
-      ? 'Следующая веха: ' + next.d + ' ' + plural(next.d, 'день', 'дня', 'дней')
-      : 'Все вехи уже позади';
+
+    const best = Math.max(Number(hero.quitBest) || 0, days);
+    el('quit-best').textContent = 'Рекорд: ' + best + ' ' + plural(best, 'день', 'дня', 'дней');
     el('quit-next').textContent = next
-      ? 'Осталось ' + Math.max(0, next.d - days) + ' ' + plural(next.d - days, 'день', 'дня', 'дней')
-      : 'Ты держишь максимум из списка';
+      ? 'До отметки: ' + next.d + ' ' + plural(next.d, 'день', 'дня', 'дней') + ' · осталось ' + Math.max(0, next.d - days)
+      : 'Все отметки уже позади';
+
+    const saved = quitSaved(hero);
+    el('quit-saved').hidden = saved <= 0;
+    el('quit-saved').textContent = 'Сэкономлено: ' + money(saved);
+
+    // Пройденные отметки: что и когда.
+    const passed = facts.filter((item) => item.d <= days).slice(-4).reverse();
+    el('quit-log').innerHTML = passed.length
+      ? passed.map((item) => '<li><span>' + esc(item.t) + '</span><b>' + markDate(hero, item) + '</b></li>').join('')
+      : '<li class="hint">Отметок немного — первая будет меньше чем через час</li>';
+
+    // Картинка для шеринга собирается заново, только когда открыт «Отказ».
+    if (tab !== 'quit') return;
+    drawQuitImage(hero).then((blob) => {
+      if (!blob) return;
+      if (quitImageUrl) URL.revokeObjectURL(quitImageUrl);
+      quitImageUrl = URL.createObjectURL(blob);
+      const img = el('quit-img');
+      img.src = quitImageUrl;
+      img.hidden = false;
+    });
+  }
+
+  async function shareQuit() {
+    const hero = state.habits.filter((habit) => habit.quitAt)
+      .sort((a, b) => Number(b.quitAt) - Number(a.quitAt))[0];
+    if (!hero) { toast('Сначала добавьте отказ'); return; }
+
+    const blob = await drawQuitImage(hero);
+    if (!blob) { toast('Не удалось собрать картинку'); return; }
+
+    const file = new File([blob], 'streak-quit.png', { type: 'image/png' });
+    const days = quitDays(hero);
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'Дни без', text: 'Я без «' + hero.name + '» уже ' + (days > 0 ? days + ' дн.' : quitHours(hero) + ' ч.') });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    toast('Зажмите картинку и сохраните или отправьте её');
+  }
+
+  // Картинка для шеринга: дни без, название и факт.
+  function drawQuitImage(habit) {
+    const W = 1080;
+    const H = 1350;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const g = canvas.getContext('2d');
+    const dark = document.documentElement.getAttribute('data-scheme') === 'dark';
+    const ink = dark ? '#ffffff' : '#0f1419';
+    const hint = dark ? '#8e8e93' : '#6b7785';
+    const font = (weight, size) => weight + ' ' + size + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const days = quitDays(habit);
+
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, dark ? '#0c1e3d' : '#dbe7ff');
+    bg.addColorStop(0.55, dark ? '#120a26' : '#efe6ff');
+    bg.addColorStop(1, dark ? '#000000' : '#ffe6f0');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
+
+    g.fillStyle = hint;
+    g.font = font(600, 46);
+    g.fillText('СТРИК · ДНИ БЕЗ', 80, 130);
+
+    g.fillStyle = ink;
+    g.font = font(800, 300);
+    g.fillText(days > 0 ? String(days) : String(quitHours(habit)), 80, 470);
+
+    g.font = font(600, 64);
+    g.fillText(days > 0
+      ? plural(days, 'день', 'дня', 'дней') + ' без'
+      : plural(quitHours(habit), 'час', 'часа', 'часов') + ' без', 80, 570);
+
+    g.fillStyle = ink;
+    g.font = font(700, 54);
+    g.fillText(habit.name, 80, 700);
+
+    g.fillStyle = hint;
+    g.font = font(400, 42);
+    wrapText(g, quitFact(habit).replace(/\.$/, ''), 80, 800, W - 160, 60);
+
+    const saved = quitSaved(habit);
+    if (saved > 0) {
+      g.fillStyle = ink;
+      g.font = font(700, 48);
+      g.fillText('Сэкономлено: ' + money(saved), 80, 1070);
+    }
+
+    g.fillStyle = hint;
+    g.font = font(400, 34);
+    g.fillText('Стрик · трекер привычек в Telegram', 80, H - 90);
+
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  }
+
+  // Разбиваем длинную строку на строки по ширине полотна.
+  function wrapText(g, text, x, y, width, lineHeight) {
+    const words = String(text).split(' ');
+    let line = '';
+    words.forEach((word) => {
+      const next = line ? line + ' ' + word : word;
+      if (g.measureText(next).width > width && line) {
+        g.fillText(line, x, y);
+        y += lineHeight;
+        line = word;
+      } else {
+        line = next;
+      }
+    });
+    if (line) g.fillText(line, x, y);
   }
 
   function renderChips() {
@@ -804,6 +936,8 @@
       notes: {},
       remindAt: '',
       quitAt: Math.min(parseDay(el('q-date').value), Date.now()),
+      quitPrice: Math.max(0, Number(el('q-price').value) || 0),
+      quitBest: 0,
       createdAt: Date.now()
     });
     input.value = '';
@@ -1104,6 +1238,7 @@
     if (id === 'sheet-add') setTimeout(() => el('habit-name').focus(), 220);
     if (id === 'sheet-quit') {
       el('q-date').value = dayValue(Date.now());
+      el('q-price').value = '';
       renderQuitForm();
       setTimeout(() => el('q-name').focus(), 220);
     }
@@ -1259,6 +1394,7 @@
       if (canAdd()) openSheet('sheet-quit'); else openSheet('paywall');
     });
     el('q-save').addEventListener('click', addQuit);
+    el('quit-share').addEventListener('click', shareQuit);
     el('q-name').addEventListener('keydown', (event) => { if (event.key === 'Enter') addQuit(); });
     el('q-icons').addEventListener('click', (event) => {
       const chip = event.target.closest('[data-qicon]');

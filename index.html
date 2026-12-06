@@ -84,10 +84,21 @@
       <div class="quit-hero-side">
         <p class="best" id="quit-best">—</p>
         <p class="pro-line" id="quit-next">—</p>
+        <p class="pro-line" id="quit-saved">—</p>
       </div>
     </div>
 
     <p class="hint" id="quit-empty" hidden>Пока пусто. Добавьте сигареты или алкоголь — счётчик пойдёт с выбранной даты, а бот пришлёт факт о восстановлении.</p>
+
+    <h2 class="section-title">Пройдено</h2>
+    <ul class="quit-log" id="quit-log"></ul>
+
+    <h2 class="section-title">Поделиться</h2>
+    <div class="recap">
+      <img id="quit-img" alt="Дни без" hidden>
+      <button class="primary" id="quit-share" type="button">Поделиться картинкой</button>
+    </div>
+
     <ul class="quit-list" id="quit-list"></ul>
   </section>
 
@@ -289,6 +300,10 @@
     <label class="field">
       <span class="field-label">С какого числа</span>
       <input id="q-date" type="date">
+    </label>
+    <label class="field">
+      <span class="field-label">Сколько тратил в день, ₽ (необязательно)</span>
+      <input id="q-price" type="number" inputmode="numeric" min="0" max="100000" placeholder="0">
     </label>
     <div class="field">
       <span class="field-label">Иконка</span>

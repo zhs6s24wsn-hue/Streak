@@ -819,3 +819,21 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 .quit-hero-side { min-width: 0; display: grid; gap: 8px; }
 .quit-hero-side .best { margin: 0; font-size: 15px; font-weight: 600; }
 .quit-hero-side .pro-line { margin: 0; font-size: 13px; color: var(--hint); }
+
+
+/* ---------- пройденные отметки и рекорд ---------- */
+.quit-record { margin: 2px 0 0; font-size: 12px; font-weight: 600; color: var(--hint); }
+
+.quit-log {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; gap: 8px;
+}
+.quit-log li {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 12px 14px; border-radius: 16px;
+  background: var(--card); box-shadow: var(--shadow);
+  font-size: 13px;
+}
+.quit-log li span { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
+.quit-log li b { color: var(--hint); font-weight: 600; font-size: 12px; white-space: nowrap; }
+.quit-log li.hint { background: transparent; box-shadow: none; justify-content: center; }

@@ -5,20 +5,20 @@
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   const cfg = Object.assign({ botUsername: '', apiUrl: '', priceStars: 149, priceLifetimeStars: 1490, freeLimit: 3, freezeFree: 1, freezePro: 3 }, window.APP_CONFIG || {});
   const STORE = 'streak.v1';
-  const ICONS = {
-    book: '<path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2z"/><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/>',
-    drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
-    run: '<circle cx="13" cy="4" r="2"/><path d="M7 21l3-5 3-2 2-4 3 1"/><path d="M9 11l-2 3"/>',
-    meditate: '<circle cx="12" cy="5" r="2"/><path d="M12 9v3"/><path d="M6 14c2-2 4-3 6-3s4 1 6 3"/><path d="M9 20l3-5 3 5"/>',
-    moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
-    leaf: '<path d="M5 19C5 10 10 5 20 4c0 10-5 15-15 15z"/><path d="M5 19l8-8"/>',
-    dumbbell: '<path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/>',
-    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
-    // Сигарета: тело лежа, залитый фильтр слева, тлеющий конец и дым справа.
-    cigarette: '<rect x="2.5" y="13.4" width="14" height="4.8" rx="1.8"/><rect x="2.9" y="13.8" width="3.8" height="4" rx="1.2" fill="currentColor" stroke="none"/><path d="M16.8 15.8h1.8"/><path d="M12.6 10.6c0-2 2-1.8 2-3.8"/><path d="M16.6 10.6c0-2 2-1.8 2-3.8"/>',
-    wine: '<path d="M7.5 3h9l-1 6.6a3.5 3.5 0 0 1-7 0z"/><path d="M12 12.6V19"/><path d="M8.5 21h7"/>'
+  // Иконки привычек — настоящие эмодзи: их видно на любом экране и в любой теме.
+  const EMOJI = {
+    book: '📖',
+    drop: '💧',
+    run: '🏃',
+    meditate: '🧘',
+    moon: '🌙',
+    leaf: '🌿',
+    dumbbell: '🏋️',
+    target: '🎯',
+    cigarette: '🚬',
+    wine: '🍷'
   };
-  const ICON_KEYS = Object.keys(ICONS);
+  const ICON_KEYS = Object.keys(EMOJI);
   const COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#14b8a6'];
   const GOALS = [
     { value: 0, label: 'Каждый день' },
@@ -268,14 +268,12 @@
     return text.charAt(0).toUpperCase() + text.slice(1);
   }
 
-  function iconSvg(key) {
-    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[key] + '</svg>';
-  }
-
-  // Иконка привычки: из набора SVG; у старых привычек — эмодзи, которое они получили при создании.
+  // Иконка привычки: эмодзи по ключу набора; у старых привычек — своё эмодзи.
   function iconMarkup(habit) {
     const style = ' style="--c:' + habit.color + '"';
-    if (Object.prototype.hasOwnProperty.call(ICONS, habit.icon)) return '<span class="ico"' + style + '>' + iconSvg(habit.icon) + '</span>';
+    if (Object.prototype.hasOwnProperty.call(EMOJI, habit.icon)) {
+      return '<span class="ico ico-emoji"' + style + '>' + EMOJI[habit.icon] + '</span>';
+    }
     return '<span class="ico ico-emoji"' + style + '>' + esc(habit.emoji || '•') + '</span>';
   }
 
@@ -464,7 +462,7 @@
 
   function renderChips() {
     el('emoji-chips').innerHTML = ICON_KEYS.map((key) =>
-      '<button type="button" class="chip chip-icon' + (key === form.icon ? ' on' : '') + '" data-icon="' + key + '" aria-label="Иконка">' + iconSvg(key) + '</button>'
+      '<button type="button" class="chip chip-icon' + (key === form.icon ? ' on' : '') + '" data-icon="' + key + '" aria-label="Иконка"><span class="chip-emoji">' + EMOJI[key] + '</span></button>'
     ).join('');
     el('goal-chips').innerHTML = GOALS.map((g) =>
       '<button type="button" class="chip chip-text' + (!form.wdays.length && g.value === form.weekly ? ' on' : '') + '" data-goal="' + g.value + '">' + g.label + '</button>'

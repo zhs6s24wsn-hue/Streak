@@ -884,3 +884,51 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 .hb-notes li b { font-size: 11px; font-weight: 600; color: var(--hint); }
 .hb-notes li span { color: var(--text); overflow-wrap: anywhere; }
 .hb-notes li.hint { border: 0; background: transparent; }
+
+
+/* ---------- живой фон «аврора» ---------- */
+.aurora {
+  position: fixed; inset: -18%; z-index: -1;
+  pointer-events: none; overflow: hidden;
+  filter: blur(48px);
+  opacity: .6;
+  transform: translateZ(0);
+  will-change: transform;
+}
+.aurora i {
+  position: absolute; display: block;
+  width: 58vmax; height: 58vmax; border-radius: 50%;
+  will-change: transform;
+}
+.aurora i:nth-child(1) {
+  left: -12%; top: -22%;
+  background: radial-gradient(circle, rgba(47, 129, 247, .55), rgba(47, 129, 247, 0) 66%);
+  animation: aurora-a 22s ease-in-out infinite alternate;
+}
+.aurora i:nth-child(2) {
+  right: -16%; top: 8%;
+  background: radial-gradient(circle, rgba(168, 85, 247, .42), rgba(168, 85, 247, 0) 66%);
+  animation: aurora-b 28s ease-in-out infinite alternate;
+}
+.aurora i:nth-child(3) {
+  left: 18%; bottom: -26%;
+  background: radial-gradient(circle, rgba(236, 72, 153, .34), rgba(236, 72, 153, 0) 66%);
+  animation: aurora-c 34s ease-in-out infinite alternate;
+}
+[data-scheme="dark"] .aurora { opacity: .45; }
+
+@keyframes aurora-a {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(10vmax, 5vmax, 0) scale(1.14); }
+}
+@keyframes aurora-b {
+  from { transform: translate3d(0, 0, 0) scale(1.1); }
+  to { transform: translate3d(-9vmax, 7vmax, 0) scale(.94); }
+}
+@keyframes aurora-c {
+  from { transform: translate3d(0, 0, 0) scale(.96); }
+  to { transform: translate3d(7vmax, -8vmax, 0) scale(1.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aurora i { animation: none !important; }
+}

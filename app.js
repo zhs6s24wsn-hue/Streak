@@ -1101,7 +1101,10 @@
     const stamp = now.getUTCFullYear() + pad(now.getUTCMonth() + 1) + pad(now.getUTCDate()) + 'T' +
       pad(now.getUTCHours()) + pad(now.getUTCMinutes()) + pad(now.getUTCSeconds()) + 'Z';
     // Время без часового пояса: Календарь поймёт его как местное, а не чужое.
-    const start = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + 'T' + at[1] + at[2] + '00';
+    // Если это время сегодня уже прошло, начинаем с завтрашнего дня.
+    const late = Number(at[1]) * 60 + Number(at[2]) <= now.getHours() * 60 + now.getMinutes();
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (late ? 1 : 0));
+    const start = day.getFullYear() + pad(day.getMonth() + 1) + pad(day.getDate()) + 'T' + at[1] + at[2] + '00';
     const clean = (text) => String(text).replace(/[\\;,]/g, ' ');
     return [
       'BEGIN:VCALENDAR',

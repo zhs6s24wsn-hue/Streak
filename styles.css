@@ -723,6 +723,8 @@ html:not(.is-full) .app { padding-top: calc(8px + env(safe-area-inset-top)); }
 
 /* Эмодзи-иконки вместо контуров: ярче и узнаваемее. */
 .ico-emoji { font-size: 19px; background: color-mix(in srgb, var(--c, var(--accent)) 12%, transparent); }
+/* Нарисованная иконка вместо эмодзи: размер как у знака шрифта, поэтому растёт вместе с ним. */
+.glyph { width: 1.12em; height: 1.12em; display: inline-block; vertical-align: -.16em; }
 .chip-emoji { font-size: 24px; line-height: 1; }
 .chip.on .chip-emoji { transform: scale(1.08); }
 .chip-emoji { transition: transform .18s cubic-bezier(.2, .8, .2, 1); }

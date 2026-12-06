@@ -19,6 +19,8 @@
     snus: '🥫',
     wine: '🍷'
   };
+  // Иконки, нарисованные вручную: там, где эмодзи не хватает, показываем картинку.
+  const PICTURES = { snus: 'snus.svg' };
   const ICON_KEYS = Object.keys(EMOJI);
   const COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#14b8a6'];
   const GOALS = [
@@ -318,11 +320,23 @@
     return text.charAt(0).toUpperCase() + text.slice(1);
   }
 
-  // Иконка привычки: эмодзи по ключу набора; у старых привычек — своё эмодзи.
+  // Значок по ключу: картинка для нарисованных иконок, иначе эмодзи.
+  function glyph(key) {
+    if (Object.prototype.hasOwnProperty.call(PICTURES, key)) {
+      return '<img class="glyph" src="' + PICTURES[key] + '" alt="">';
+    }
+    return EMOJI[key] || '';
+  }
+
+  function hasGlyph(key) {
+    return Object.prototype.hasOwnProperty.call(EMOJI, key) || Object.prototype.hasOwnProperty.call(PICTURES, key);
+  }
+
+  // Иконка привычки: значок по ключу набора; у старых привычек — своё эмодзи.
   function iconMarkup(habit) {
     const style = ' style="--c:' + habit.color + '"';
-    if (Object.prototype.hasOwnProperty.call(EMOJI, habit.icon)) {
-      return '<span class="ico ico-emoji"' + style + '>' + EMOJI[habit.icon] + '</span>';
+    if (hasGlyph(habit.icon)) {
+      return '<span class="ico ico-emoji"' + style + '>' + glyph(habit.icon) + '</span>';
     }
     return '<span class="ico ico-emoji"' + style + '>' + esc(habit.emoji || '•') + '</span>';
   }
@@ -419,7 +433,7 @@
     const unit = days > 0 ? plural(days, 'день', 'дня', 'дней') : plural(quitHours(habit), 'час', 'часа', 'часов');
     return '<li class="quit" style="--c:' + habit.color + ';--i:' + (index || 0) + '">' +
       '<div class="quit-top">' +
-        '<span class="quit-ico">' + (EMOJI[habit.icon] || '🚭') + '</span>' +
+        '<span class="quit-ico">' + (glyph(habit.icon) || '🚭') + '</span>' +
         '<div class="quit-head">' +
           '<p class="quit-name">' + esc(habit.name) + '</p>' +
           '<p class="quit-since" data-quit="' + habit.id + '">' +
@@ -741,7 +755,7 @@
 
   function renderChips() {
     el('emoji-chips').innerHTML = ICON_KEYS.map((key) =>
-      '<button type="button" class="chip chip-icon' + (key === form.icon ? ' on' : '') + '" data-icon="' + key + '" aria-label="Иконка"><span class="chip-emoji">' + EMOJI[key] + '</span></button>'
+      '<button type="button" class="chip chip-icon' + (key === form.icon ? ' on' : '') + '" data-icon="' + key + '" aria-label="Иконка"><span class="chip-emoji">' + glyph(key) + '</span></button>'
     ).join('');
     el('goal-chips').innerHTML = GOALS.map((g) =>
       '<button type="button" class="chip chip-text' + (!form.wdays.length && g.value === form.weekly ? ' on' : '') + '" data-goal="' + g.value + '">' + g.label + '</button>'
@@ -1309,7 +1323,7 @@
 
   function renderQuitForm() {
     el('q-icons').innerHTML = ICON_KEYS.map((key) =>
-      '<button type="button" class="chip chip-icon' + (key === qform.icon ? ' on' : '') + '" data-qicon="' + key + '" aria-label="Иконка"><span class="chip-emoji">' + EMOJI[key] + '</span></button>'
+      '<button type="button" class="chip chip-icon' + (key === qform.icon ? ' on' : '') + '" data-qicon="' + key + '" aria-label="Иконка"><span class="chip-emoji">' + glyph(key) + '</span></button>'
     ).join('');
     el('q-colors').innerHTML = COLORS.map((color) =>
       '<button type="button" class="chip chip-color' + (color === qform.color ? ' on' : '') + '" data-qcolor="' + color + '" style="--c:' + color + '" aria-label="Цвет"></button>'

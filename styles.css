@@ -655,3 +655,20 @@ html.is-full .app { padding-top: calc(6px + env(safe-area-inset-top)); }
 
 /* Плавающая панель не должна закрывать последнюю строку «Настроек». */
 #tab-settings { padding-bottom: 64px; }
+
+
+/* Язычок в полном экране: шапки Telegram нет, закрываем сами. */
+.full-grip {
+  position: fixed; top: 0; left: 50%; z-index: 45;
+  width: 72px; height: 26px; transform: translateX(-50%);
+  display: none; place-items: center;
+  cursor: grab; touch-action: none;
+  transition: transform .16s cubic-bezier(.2, .8, .2, 1);
+}
+.full-grip i {
+  width: 40px; height: 5px; border-radius: 3px;
+  background: var(--hint); opacity: .5;
+}
+.full-grip.is-drag { opacity: 1; }
+html.is-full .full-grip { display: grid; }
+html.is-full .app { padding-top: calc(22px + env(safe-area-inset-top)); }

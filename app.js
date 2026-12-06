@@ -556,6 +556,36 @@
     return Boolean(tg && tg.isFullscreen);
   }
 
+  // В полном экране шапки Telegram нет: сверху «язычок», потяните вниз — выход.
+  function bindGrip() {
+    const grip = el('full-grip');
+    let startY = 0;
+    let moved = 0;
+
+    grip.addEventListener('touchstart', (event) => {
+      startY = event.touches[0].clientY;
+      moved = 0;
+      grip.classList.add('is-drag');
+    }, { passive: true });
+
+    grip.addEventListener('touchmove', (event) => {
+      moved = Math.max(0, event.touches[0].clientY - startY);
+      grip.style.transform = 'translateX(-50%) translateY(' + Math.min(moved, 40) + 'px)';
+    }, { passive: true });
+
+    grip.addEventListener('touchend', () => {
+      grip.classList.remove('is-drag');
+      grip.style.transform = '';
+      if (moved > 26) {
+        if (tg && tg.exitFullscreen) tg.exitFullscreen();
+        haptic('pick');
+      } else if (moved < 6 && tg && tg.exitFullscreen) {
+        tg.exitFullscreen();
+        haptic('pick');
+      }
+    });
+  }
+
   function syncFullscreen() {
     const full = isFull();
     const toggle = el('full-switch');
@@ -1277,7 +1307,12 @@
       if (tg.onEvent) tg.onEvent('themeChanged', applyScheme);
       if (tg.BackButton) tg.BackButton.onClick(onBack);
       if (tg.onEvent) tg.onEvent('fullscreenChanged', syncFullscreen);
+      // В режиме «Полный экран» в BotFather просим его один раз при запуске.
+      if (tg.requestFullscreen && !tg.isFullscreen) {
+        setTimeout(() => { try { tg.requestFullscreen(); } catch (err) { /* старые клиенты */ } }, 600);
+      }
     }
+    bindGrip();
     syncFullscreen();
 
     el('paywall-lead').textContent = 'В бесплатной версии — ' + cfg.freeLimit + ' привычки. PRO снимает лимит.';

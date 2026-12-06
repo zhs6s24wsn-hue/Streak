@@ -228,6 +228,8 @@
     <div class="field">
       <span class="field-label">Цель</span>
       <div class="chips" id="goal-chips"></div>
+      <input id="goal-custom" type="number" min="1" max="7" inputmode="numeric" placeholder="Своя цель в неделю, например 6">
+      <input id="goal-month" type="number" min="1" max="31" inputmode="numeric" placeholder="Цель в месяц, раз (необязательно)">
     </div>
     <div class="field">
       <span class="field-label">Дни недели (если не выбрано — каждый день)</span>
@@ -248,6 +250,16 @@
       <button class="icon-btn ghost" type="button" data-close aria-label="Закрыть">×</button>
     </div>
     <p class="hint" id="hb-goal">—</p>
+
+    <div class="field">
+      <span class="field-label">Последние 30 дней</span>
+      <div class="hb-bars" id="hb-bars"></div>
+    </div>
+
+    <div class="field">
+      <span class="field-label">Заметки</span>
+      <ul class="hb-notes" id="hb-notes"></ul>
+    </div>
     <label class="field" id="hb-quit-field" hidden>
       <span class="field-label">Бросаю с какого числа</span>
       <input id="hb-quit-date" type="date">

@@ -861,3 +861,26 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 }
 .quit-picker .pick.on { background: var(--bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--c, var(--accent)); }
 .quit-picker .pick.on b { opacity: 1; }
+
+
+/* ---------- шторка привычки: 30 дней и заметки ---------- */
+#goal-custom, #goal-month { width: 100%; }
+
+.hb-bars { display: grid; grid-template-columns: repeat(15, 1fr); gap: 4px; }
+.hb-bars i { display: block; aspect-ratio: 1; border-radius: 5px; background: var(--track); }
+.hb-bars i.na { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.hb-bars i.off { background: var(--track); }
+.hb-bars i.skip { background: color-mix(in srgb, var(--c, var(--accent)) 28%, transparent); }
+.hb-bars i.on { background: var(--c, var(--accent)); }
+.hb-bars i.now { outline: 1px solid var(--text); outline-offset: 1px; }
+
+.hb-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hb-notes li {
+  display: grid; gap: 3px;
+  padding: 10px 12px; border-radius: 14px;
+  background: var(--bg); border: 1px solid var(--line);
+  font-size: 13px;
+}
+.hb-notes li b { font-size: 11px; font-weight: 600; color: var(--hint); }
+.hb-notes li span { color: var(--text); overflow-wrap: anywhere; }
+.hb-notes li.hint { border: 0; background: transparent; }

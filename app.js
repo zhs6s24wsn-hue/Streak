@@ -22,8 +22,10 @@
   const COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#14b8a6'];
   const GOALS = [
     { value: 0, label: 'Каждый день' },
-    { value: 5, label: '5 раз в неделю' },
-    { value: 3, label: '3 раза в неделю' }
+    { value: 2, label: '2 раза в неделю' },
+    { value: 3, label: '3 раза в неделю' },
+    { value: 4, label: '4 раза в неделю' },
+    { value: 5, label: '5 раз в неделю' }
   ];
   const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
   const WEEKDAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
@@ -96,7 +98,7 @@
     if (!saved.freezes || typeof saved.freezes !== 'object') saved.freezes = { m: '', n: 0 };
     saved.habits = saved.habits
       .filter((h) => h && typeof h.id === 'string' && typeof h.name === 'string' && h.days && typeof h.days === 'object')
-      .map((h) => Object.assign({ weekly: 0, wdays: [], frozen: {}, notes: {}, remindAt: '', quitAt: 0 }, h));
+      .map((h) => Object.assign({ weekly: 0, monthGoal: 0, wdays: [], frozen: {}, notes: {}, remindAt: '', quitAt: 0 }, h));
     // Приветствие не показываем тем, у кого уже есть привычки.
     if (saved.onboarded === undefined) saved.onboarded = saved.habits.length > 0;
     // Но после обновления приветствия показываем его всем ещё раз.
@@ -169,6 +171,13 @@
       if (isDone(habit, shift(start, i))) n += 1;
     }
     return n;
+  }
+
+  // Сколько раз выполнено в этом месяце — для цели в месяц.
+  function monthCount(habit) {
+    const now = new Date();
+    const prefix = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-';
+    return Object.keys(habit.days).filter((key) => key.indexOf(prefix) === 0).length;
   }
 
   // Выполнена ли цель: в день для ежедневной привычки, в неделю для недельной.
@@ -337,6 +346,7 @@
     if (!due) streakText = 'по плану: ' + scheduleLabel(habit);
     else if (streak) streakText = '🔥 ' + streak + ' ' + unitOf(habit, streak);
     const weekText = habit.weekly ? '<span class="streak">неделя ' + weekCount(habit, now) + '/' + habit.weekly + '</span>' : '';
+    const monthText = habit.monthGoal ? '<span class="streak">месяц ' + monthCount(habit) + '/' + habit.monthGoal + '</span>' : '';
     const timeText = habit.remindAt ? '<span class="streak">⏰ ' + habit.remindAt + '</span>' : '';
     const note = habit.notes[keyOf(now)];
     return '<li class="habit' + (done ? ' is-done' : '') + (due ? '' : ' is-rest') + '" style="--c:' + habit.color + ';--i:' + (index || 0) + '">' +
@@ -346,7 +356,7 @@
         '<p class="name">' + esc(habit.name) + '</p>' +
         '<div class="meta">' +
           '<span class="streak">' + streakText + '</span>' +
-          weekText + timeText +
+          weekText + monthText + timeText +
           '<span class="dots">' + dots + '</span>' +
         '</div>' +
         (note ? '<p class="note">' + esc(note) + '</p>' : '') +
@@ -725,6 +735,9 @@
     el('goal-chips').innerHTML = GOALS.map((g) =>
       '<button type="button" class="chip chip-text' + (!form.wdays.length && g.value === form.weekly ? ' on' : '') + '" data-goal="' + g.value + '">' + g.label + '</button>'
     ).join('');
+    if (!GOALS.some((g) => g.value && g.value === form.weekly)) {
+      el('goal-custom').value = form.weekly > 0 ? String(form.weekly) : '';
+    }
     el('day-chips').innerHTML = WDAY_ORDER.map((i) =>
       '<button type="button" class="chip chip-text' + (form.wdays.indexOf(i) >= 0 ? ' on' : '') + '" data-wday="' + i + '">' + WDAY_LABELS[i] + '</button>'
     ).join('');
@@ -914,6 +927,7 @@
       icon: form.icon,
       color: form.color,
       weekly: form.wdays.length ? 0 : form.weekly,
+      monthGoal: Math.max(0, Number(el('goal-month').value) || 0),
       wdays: form.wdays.slice().sort(),
       days: {},
       frozen: {},
@@ -987,9 +1001,30 @@
     el('hb-title').innerHTML = iconMarkup(habit) + '<span>' + esc(habit.name) + '</span>';
     el('hb-goal').textContent = habit.quitAt
       ? quitCounter(habit) + ' без · ' + quitFact(habit)
-      : habit.weekly
+      : (habit.weekly
         ? goalLabel(habit.weekly) + ' · на этой неделе ' + weekCount(habit, now) + ' из ' + habit.weekly
-        : (habit.wdays.length ? 'По плану: ' + scheduleLabel(habit) : 'Каждый день') + ' · серия ' + streak + ' ' + unitOf(habit, streak);
+        : (habit.wdays.length ? 'По плану: ' + scheduleLabel(habit) : 'Каждый день')) + ' · серия ' + streak + ' ' + unitOf(habit, streak) +
+        (habit.monthGoal ? ' · месяц ' + monthCount(habit) + ' из ' + habit.monthGoal : '');
+
+    // Последние 30 дней полоской: видно, где проседает.
+    let bars = '';
+    for (let i = 29; i >= 0; i -= 1) {
+      const d = shift(now, -i);
+      const created = createdKey(habit) <= keyOf(d);
+      const done = isDone(habit, d);
+      const level = !created ? 'na' : done ? 'on' : dueOn(habit, d) ? 'skip' : 'off';
+      bars += '<i class="' + level + (i === 0 ? ' now' : '') + '"></i>';
+    }
+    el('hb-bars').innerHTML = bars;
+
+    // Последние заметки — видно, как шли дни, а не только сегодняшний.
+    const keys = Object.keys(habit.notes || {}).sort().reverse().slice(0, 3);
+    el('hb-notes').innerHTML = keys.length
+      ? keys.map((key) => {
+        const d = parseKey(key);
+        return '<li><b>' + d.getDate() + ' ' + MONTHS[d.getMonth()] + '</b><span>' + esc(habit.notes[key]) + '</span></li>';
+      }).join('')
+      : '<li class="hint">Заметок пока нет — запишите, как прошёл день</li>';
 
     const yesterday = shift(now, -1);
     const atRisk = !habit.quitAt && canFreeze(habit) && !credited(habit, yesterday);
@@ -1248,7 +1283,11 @@
     document.body.classList.add('locked');
     syncBackButton();
     if (id === 'paywall') renderPlans();
-    if (id === 'sheet-add') setTimeout(() => el('habit-name').focus(), 220);
+    if (id === 'sheet-add') {
+      el('goal-custom').value = '';
+      el('goal-month').value = '';
+      setTimeout(() => el('habit-name').focus(), 220);
+    }
     if (id === 'sheet-quit') {
       el('q-date').value = dayValue(Date.now());
       el('q-price').value = '';
@@ -1495,8 +1534,19 @@
       if (!chip) return;
       form.weekly = Number(chip.getAttribute('data-goal'));
       form.wdays = [];
+      el('goal-custom').value = '';
       renderChips();
       haptic('pick');
+    });
+
+    // Своя цель: любое число от 1 до 7 без отдельных чипов.
+    el('goal-custom').addEventListener('input', (event) => {
+      const value = Math.min(7, Math.max(0, Number(event.target.value) || 0));
+      form.weekly = value;
+      form.wdays = [];
+      document.querySelectorAll('#goal-chips [data-goal]').forEach((chip) => {
+        chip.classList.toggle('on', Number(chip.getAttribute('data-goal')) === value); 
+      });
     });
 
     el('day-chips').addEventListener('click', (event) => {

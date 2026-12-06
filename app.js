@@ -14,8 +14,8 @@
     leaf: '<path d="M5 19C5 10 10 5 20 4c0 10-5 15-15 15z"/><path d="M5 19l8-8"/>',
     dumbbell: '<path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/>',
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
-    cigarette: '<rect x="2.5" y="14" width="14" height="5.5" rx="2"/><path d="M18.5 15.5H21"/><path d="M8 11.5c0-2 2.5-2 2.5-4.5"/><path d="M13 11.5c0-2 2.5-2 2.5-4.5"/>',
-    wine: '<path d="M8 3h8v4a4 4 0 0 1-8 0z"/><path d="M12 11v7"/><path d="M8.5 21h7"/>'
+    cigarette: '<rect x="8" y="11.5" width="8" height="9" rx="1.6"/><path d="M8.4 16h7.2"/><path d="M18.6 15.5h1.6"/><path d="M12 8.5c0-2 2-1.5 2-3.5"/><path d="M15 9c0-1.6 1.6-1.2 1.6-2.6"/>',
+    wine: '<path d="M7.5 3h9l-1 6.6a3.5 3.5 0 0 1-7 0z"/><path d="M12 12.6V19"/><path d="M8.5 21h7"/>'
   };
   const ICON_KEYS = Object.keys(ICONS);
   const COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#14b8a6'];

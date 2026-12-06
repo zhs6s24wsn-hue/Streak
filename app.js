@@ -34,6 +34,31 @@
   const TABS = ['today', 'stats', 'settings'];
   const THEMES = ['auto', 'light', 'dark'];
   const PLANS = ['lifetime', 'monthly'];
+  // Факты для отказа: что уже восстановилось к этому сроку.
+  const QUIT_FACTS = {
+    cigarette: [
+      { d: 0, t: 'Через 20 минут пульс и давление приходят в норму' },
+      { d: 1, t: 'Через 12 часов угарный газ в крови падает до нормы' },
+      { d: 2, t: 'Через сутки сердце и сосуды получают меньше нагрузки' },
+      { d: 3, t: 'Никотин вышел, вкус и запах возвращаются' },
+      { d: 7, t: 'Неделя: дышать легче, бронхи расслабились' },
+      { d: 14, t: 'Две недели: кровообращение и лёгкие работают лучше' },
+      { d: 30, t: 'Месяц: кашель и одышка уходят, лёгкие чище' },
+      { d: 90, t: 'Три месяца: функция лёгких прибавила до 10%' },
+      { d: 365, t: 'Год: риск болезней сердца вдвое ниже' },
+      { d: 1825, t: 'Пять лет: риск инсульта как у некурящих' },
+      { d: 3650, t: 'Десять лет: риск рака лёгких вдвое ниже' }
+    ],
+    wine: [
+      { d: 0, t: 'Через 24 часа организм вывел продукты распада' },
+      { d: 2, t: 'Два дня: сон глубже, тревога ниже' },
+      { d: 7, t: 'Неделя: печень начинает восстанавливаться' },
+      { d: 30, t: 'Месяц: давление и вес стабильнее' },
+      { d: 90, t: 'Три месяца: сон и настроение ровнее' },
+      { d: 365, t: 'Год: печень и сердце заметно здоровее' }
+    ]
+  };
+  const CHEERS = ['Ты молодец.', 'Так держать.', 'Это не случайность — это ты.', 'Серия растёт, и ты вместе с ней.'];
   // Версия приветствия: если она выросла, приветствие покажется снова, даже тем, кто его видел.
   const WELCOME = 2;
   const WEEK = 7;
@@ -52,6 +77,7 @@
   let listStagger = true;
   let milestoneTimer = 0;
   const MILESTONES = [3, 7, 14, 30, 50, 100, 365];
+  let quitTimer = 0;
   let burstId = '';
   let recapUrl = '';
 
@@ -294,6 +320,7 @@
   }
 
   function habitHtml(habit, index) {
+    if (habit.quitAt) return quitCard(habit, index);
     const now = new Date();
     const due = dueOn(habit, now);
     const done = isDone(habit, now);
@@ -324,6 +351,50 @@
       '</div>' +
       '<button class="check' + (done && habit.id === burstId ? ' burst' : '') + '" type="button" data-toggle="' + habit.id + '"' + (due ? '' : ' disabled') + ' aria-label="Отметить привычку">' + (done ? '✓' : '') + '</button>' +
       '<button class="del" type="button" data-del="' + habit.id + '" aria-label="Удалить привычку">×</button>' +
+      '</li>';
+  }
+
+  /* ---------- отказ: дни без и факты ---------- */
+  function quitDays(habit) {
+    return Math.max(0, Math.floor((Date.now() - Number(habit.quitAt || 0)) / 86400000));
+  }
+
+  function quitHours(habit) {
+    return Math.max(0, Math.floor((Date.now() - Number(habit.quitAt || 0)) / 3600000));
+  }
+
+  function quitCounter(habit) {
+    const days = quitDays(habit);
+    if (days > 0) return days + ' ' + plural(days, 'день', 'дня', 'дней');
+    const hours = quitHours(habit);
+    return hours > 0 ? hours + ' ' + plural(hours, 'час', 'часа', 'часов') : 'меньше часа';
+  }
+
+  // Берём последний факт, до которого уже дошёл отказ.
+  function quitFact(habit) {
+    const list = QUIT_FACTS[habit.icon] || QUIT_FACTS.cigarette;
+    const days = quitDays(habit);
+    let fact = list[0].t;
+    list.forEach((item) => { if (days >= item.d) fact = item.t; });
+    return fact + '.';
+  }
+
+  function quitCard(habit, index) {
+    const days = quitDays(habit);
+    const tips = Object.keys(habit.notes || {}).sort();
+    const last = tips.length ? habit.notes[tips[tips.length - 1]] : '';
+    const cheer = days >= 1 ? ' ' + CHEERS[days % CHEERS.length] : '';
+    return '<li class="quit" style="--c:' + habit.color + ';--i:' + (index || 0) + '">' +
+      '<div class="quit-top">' +
+        '<span class="quit-ico">' + (EMOJI[habit.icon] || '🚭') + '</span>' +
+        '<div class="quit-head">' +
+          '<p class="quit-name">' + esc(habit.name) + '</p>' +
+          '<p class="quit-since" data-quit="' + habit.id + '">' + quitCounter(habit) + ' без</p>' +
+        '</div>' +
+        '<button class="icon-btn ghost" type="button" data-open="' + habit.id + '" aria-label="Заметка">✎</button>' +
+      '</div>' +
+      '<p class="quit-fact">' + esc(quitFact(habit) + cheer) + '</p>' +
+      (last ? '<p class="quit-note">' + esc(last) + '</p>' : '') +
       '</li>';
   }
 
@@ -661,6 +732,7 @@
       frozen: {},
       notes: {},
       remindAt: '',
+      quitAt: form.quit ? Date.now() : 0,
       createdAt: Date.now()
     });
     input.value = '';
@@ -693,12 +765,14 @@
     const now = new Date();
     const streak = streakOf(habit);
     el('hb-title').innerHTML = iconMarkup(habit) + '<span>' + esc(habit.name) + '</span>';
-    el('hb-goal').textContent = habit.weekly
-      ? goalLabel(habit.weekly) + ' · на этой неделе ' + weekCount(habit, now) + ' из ' + habit.weekly
-      : (habit.wdays.length ? 'По плану: ' + scheduleLabel(habit) : 'Каждый день') + ' · серия ' + streak + ' ' + unitOf(habit, streak);
+    el('hb-goal').textContent = habit.quitAt
+      ? quitCounter(habit) + ' без · ' + quitFact(habit)
+      : habit.weekly
+        ? goalLabel(habit.weekly) + ' · на этой неделе ' + weekCount(habit, now) + ' из ' + habit.weekly
+        : (habit.wdays.length ? 'По плану: ' + scheduleLabel(habit) : 'Каждый день') + ' · серия ' + streak + ' ' + unitOf(habit, streak);
 
     const yesterday = shift(now, -1);
-    const atRisk = canFreeze(habit) && !credited(habit, yesterday);
+    const atRisk = !habit.quitAt && canFreeze(habit) && !credited(habit, yesterday);
     const btn = el('hb-freeze');
     btn.hidden = !atRisk;
     btn.textContent = freezesLeft() > 0
@@ -953,7 +1027,16 @@
     document.body.classList.add('locked');
     syncBackButton();
     if (id === 'paywall') renderPlans();
-    if (id === 'sheet-add') setTimeout(() => el('habit-name').focus(), 220);
+    if (id === 'sheet-add') {
+      form.quit = false;
+      renderQuitSwitch();
+      setTimeout(() => el('habit-name').focus(), 220);
+    }
+  }
+
+  function renderQuitSwitch() {
+    el('quit-switch').classList.toggle('on', !!form.quit);
+    el('quit-switch').setAttribute('aria-checked', String(!!form.quit));
   }
 
   function closeSheets() {
@@ -1081,6 +1164,11 @@
       haptic('pick');
     });
     el('full-switch').addEventListener('click', toggleFullscreen);
+    el('quit-switch').addEventListener('click', () => {
+      form.quit = !form.quit;
+      renderQuitSwitch();
+      haptic('pick');
+    });
     el('pro-restore').addEventListener('click', restorePro);
     el('pro-line').addEventListener('click', () => { if (!state.pro) openSheet('paywall'); });
     el('plan-seg').addEventListener('click', (event) => {
@@ -1339,6 +1427,11 @@
     bindGrip();
     askFullscreen();
     syncFullscreen();
+    // Счётчики «без» тикают сами: раз в полминуты перерисовываем «Сегодня».
+    clearInterval(quitTimer);
+    quitTimer = setInterval(() => {
+      if (tab === 'today' && state.habits.some((habit) => habit.quitAt)) renderToday();
+    }, 30000);
 
     el('paywall-lead').textContent = 'В бесплатной версии — ' + cfg.freeLimit + ' привычки. PRO снимает лимит.';
     el('wl-freeze').textContent = cfg.freezeFree;

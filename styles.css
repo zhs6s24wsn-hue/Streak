@@ -725,3 +725,37 @@ html:not(.is-full) .app { padding-top: calc(8px + env(safe-area-inset-top)); }
 .chip-emoji { font-size: 24px; line-height: 1; }
 .chip.on .chip-emoji { transform: scale(1.08); }
 .chip-emoji { transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
+
+
+/* ---------- отказ: дни без и факт ---------- */
+.quit {
+  position: relative; overflow: hidden;
+  background: var(--card); border-radius: 22px;
+  padding: 14px; display: grid; gap: 10px;
+  box-shadow: var(--shadow);
+}
+.quit::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--c, var(--accent)); opacity: .95;
+}
+.quit-top { display: flex; align-items: center; gap: 10px; }
+.quit-ico {
+  width: 40px; height: 40px; flex: 0 0 auto;
+  border-radius: 14px; display: grid; place-items: center; font-size: 22px;
+  background: color-mix(in srgb, var(--c, var(--accent)) 14%, transparent);
+}
+.quit-head { flex: 1 1 auto; min-width: 0; }
+.quit-name { margin: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.quit-since {
+  margin: 2px 0 0; font-size: 13px; font-weight: 700;
+  color: var(--c, var(--accent)); font-variant-numeric: tabular-nums;
+}
+.quit-fact { margin: 0; font-size: 13px; line-height: 1.4; color: var(--hint); }
+.quit-note {
+  margin: 0; padding: 8px 10px; border-radius: 12px;
+  background: var(--track); font-size: 12px; line-height: 1.35; color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.field.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.field.switch-row .field-label { flex: 1 1 auto; }

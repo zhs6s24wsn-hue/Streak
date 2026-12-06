@@ -14,7 +14,8 @@
     leaf: '<path d="M5 19C5 10 10 5 20 4c0 10-5 15-15 15z"/><path d="M5 19l8-8"/>',
     dumbbell: '<path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/>',
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
-    cigarette: '<rect x="8" y="11.5" width="8" height="9" rx="1.6"/><path d="M8.4 16h7.2"/><path d="M18.6 15.5h1.6"/><path d="M12 8.5c0-2 2-1.5 2-3.5"/><path d="M15 9c0-1.6 1.6-1.2 1.6-2.6"/>',
+    // Сигарета: тело лежа, залитый фильтр слева, тлеющий конец и дым справа.
+    cigarette: '<rect x="2.5" y="13.4" width="14" height="4.8" rx="1.8"/><rect x="2.9" y="13.8" width="3.8" height="4" rx="1.2" fill="currentColor" stroke="none"/><path d="M16.8 15.8h1.8"/><path d="M12.6 10.6c0-2 2-1.8 2-3.8"/><path d="M16.6 10.6c0-2 2-1.8 2-3.8"/>',
     wine: '<path d="M7.5 3h9l-1 6.6a3.5 3.5 0 0 1-7 0z"/><path d="M12 12.6V19"/><path d="M8.5 21h7"/>'
   };
   const ICON_KEYS = Object.keys(ICONS);

@@ -157,3 +157,32 @@ jobs:
           else
             echo "apiUrl уже прописан"
           fi
+
+
+      - name: Логин бота в config.js
+        run: |
+          BOT_USERNAME=$(curl -fsS "https://api.telegram.org/bot$BOT_TOKEN/getMe" 2>/dev/null | jq -r '.result.username // empty' || true)
+          if [ -z "$BOT_USERNAME" ]; then
+            echo "::warning::Юзернейм бота не получен — впишите botUsername в config.js сами"
+            exit 0
+          fi
+          cat > /tmp/botname.js <<'JS'
+          const fs = require('fs');
+          const name = process.env.BOT_USERNAME;
+          const text = fs.readFileSync('config.js', 'utf8');
+          // Кавычки собираем из кода символа: так внутри скрипта нет ни одной одинарной кавычки.
+          const q = String.fromCharCode(39);
+          const next = text.replace(/botUsername: .*,/, 'botUsername: ' + q + name + q + ',');
+          fs.writeFileSync('config.js', next);
+          console.log('botUsername = ' + name);
+          JS
+          BOT_USERNAME="$BOT_USERNAME" node /tmp/botname.js
+          if [ -n "$(git status --porcelain config.js)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add config.js
+            git commit -m "config.js: логин бота"
+            git push
+          else
+            echo "botUsername уже прописан"
+          fi

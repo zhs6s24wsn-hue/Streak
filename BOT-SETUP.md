@@ -10,8 +10,8 @@
 
 Кнопка **Run workflow** в [.github/workflows/supabase.yml](../.github/workflows/supabase.yml) делает
 шаги 3–8 сама: выполняет SQL (таблица и `charge_id`), ставит секреты функций, выкладывает функции,
-ставит вебхук, включает расписание и вписывает `apiUrl` в `config.js`. От вас нужны только аккаунты
-и четыре секрета GitHub:
+ставит вебхук, включает расписание и вписывает `apiUrl` и `botUsername` в `config.js` (юзернейм
+берёт у Telegram через `getMe`). От вас нужны только аккаунты и четыре секрета GitHub:
 
 | Секрет GitHub | Где взять |
 | --- | --- |
@@ -142,14 +142,14 @@ $job$);
 
 ## Шаг 8. Подключить приложение
 
-1. В превью зайдите в `config.js` и впишите адрес целиком:
+Шаг 8 делать вручную не нужно: после **Supabase → Run workflow** (шаг 5) в `config.js` уже стоят
+и адрес сервера, и логин бота — их вписал и закоммитил сам workflow.
 
-   ```js
-   apiUrl: 'https://<проект>.supabase.co/functions/v1/pay',
-   botUsername: 'streak_habits_bot', // без @
-   ```
-2. Скажите мне — я запушу правку. После пуша и Run кнопка в разделе PRO должна
-   показывать «Купить навсегда · 1490 Stars» (или 1 Star, если вы временно поставили `1`).
+1. Проверка: откройте `config.js` в GitHub — `apiUrl` ведёт на ваш проект, в `botUsername`
+   стоит юзернейм бота (без `@`).
+2. Откройте приложение из бота (или по ссылке `https://zhs6s24wsn-hue.github.io/Streak/`) — в
+   «Настройках» и в PRO кнопка должна показывать «Купить навсегда · 1490 Stars»
+   (или 1 Star, если вы временно поставили `1`).
 
 ## Шаг 9. Проверка по шагам
 
@@ -199,10 +199,11 @@ $job$);
    если он есть в GitHub: шаг 4 это делает.)
 4. Actions → **Supabase** → **Run workflow**: он поставит секреты, выложит функции, поставит вебхук
    на новый токен и впишет `apiUrl`.
-5. Скажите мне юзернейм нового бота — впишу его в `config.js` → `botUsername`, оживёт
-   ссылка-приглашение. В BotFather ещё раз `/newapp` → новый бот → та же ссылка на приложение
-   и то же фото ([photo.html](../photo.html)); тексты для `/setdescription`, `/setabouttext`,
-   `/setcommands` и `/setuserpic` — готовые в [BOT-TEXTS.md](../BOT-TEXTS.md).
+5. В BotFather ещё раз `/newapp` → новый бот → та же ссылка на приложение и то же фото
+   ([photo.html](../photo.html)); тексты для `/setdescription`, `/setabouttext`, `/setcommands`
+   и `/setuserpic` — готовые в [BOT-TEXTS.md](../BOT-TEXTS.md). Логин бота и адрес сервера
+   workflow вписывает в `config.js` сам: он спрашивает у Telegram `getMe` и коммитит —
+   `botUsername` и `apiUrl` появятся без вашего участия.
 
 Что при этом не потеряется:
 

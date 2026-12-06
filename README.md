@@ -68,7 +68,8 @@ Pages не соберётся на бесплатном тарифе — тог�
    `https://zhs6s24wsn-hue.github.io/Streak/`.
    Альтернатива: `/setmenubutton` с той же ссылкой.
    Подробно по шагам, с проверками и разбором ошибок — [BOT-SETUP.md](BOT-SETUP.md).
-3. Впишите логин бота в `config.js` → `botUsername` (без `@`) — оживёт ссылка-приглашение.
+3. Логин бота в `config.js` → `botUsername` workflow вписывает сам (спрашивает у Telegram
+   `getMe`), как и `apiUrl`; от вас — только `/newbot` и `/newapp` в BotFather.
 4. Поднимите сервер — проще всего по [supabase/README.md](supabase/README.md), свой хостинг не нужен.
    Если хотите Node-процесс, он должен жить постоянно (Render, Railway, Fly.io, VPS):
 

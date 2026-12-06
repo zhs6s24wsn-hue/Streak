@@ -566,17 +566,29 @@
 
   function toggleFullscreen() {
     if (!tg) { toast('На весь экран — только в Telegram'); return; }
-    if (isFull()) {
+    // В браузере (без initData) нет хоста Telegram: тумблер честно говорит об этом.
+    if (!tg.initData) { toast('На весь экран работает только в Telegram'); syncFullscreen(); return; }
+
+    const before = Boolean(tg.isFullscreen);
+    if (before) {
       if (tg.exitFullscreen) tg.exitFullscreen();
     } else if (tg.requestFullscreen) {
       try { tg.requestFullscreen(); } catch (err) { /* старые клиенты */ }
     } else if (tg.expand) {
-      // Без requestFullscreen iOS разворачивает окно этим, дальше некуда.
       tg.expand();
       toast('Версия Telegram не умеет полный экран — развернули окно');
     }
+
     haptic('pick');
-    setTimeout(syncFullscreen, 400);
+    setTimeout(() => {
+      syncFullscreen();
+      // Клиент не дал полный экран — хотя бы разворачиваем окно, как умеет.
+      if (!before && !isFull() && tg.expand) {
+        tg.expand();
+        toast('Полный экран недоступен в этой версии Telegram — развернули окно');
+        setTimeout(syncFullscreen, 300);
+      }
+    }, 500);
   }
 
   function addHabit() {

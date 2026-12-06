@@ -651,3 +651,7 @@ html.is-full .app { padding-top: calc(6px + env(safe-area-inset-top)); }
 @keyframes milestone-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes milestone-pop { from { transform: scale(.86); opacity: .4; } to { transform: none; opacity: 1; } }
 @keyframes milestone-num { from { transform: scale(.6); opacity: 0; } 65% { transform: scale(1.06); opacity: 1; } to { transform: none; opacity: 1; } }
+
+
+/* Плавающая панель не должна закрывать последнюю строку «Настроек». */
+#tab-settings { padding-bottom: 64px; }

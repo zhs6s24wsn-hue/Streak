@@ -191,19 +191,22 @@ $job$);
 
 ## Новый бот за пять минут
 
-1. [@BotFather](https://t.me/BotFather) → `/newbot` → имя `Streak` → юзернейм (например
-   `streak_habits_ru_bot`, должен заканчиваться на `bot`) → сохраните токен.
-2. GitHub → Settings → Secrets and variables → Actions → `BOT_TOKEN` → Update (или New secret) →
-   новый токен.
+Имя и юзернейм берите без слова «Streak» — так на бота не пожалуются за бренд, и его не удалят
+второй раз. Для людей годится «Привычки» или «Серия», юзернейм — например `privychki_dney_bot`.
+
+1. [@BotFather](https://t.me/BotFather) → `/newbot` → имя для людей (например `Привычки`) → юзернейм
+   (например `privychki_dney_bot`, должен заканчиваться на `bot`) → сохраните токен.
+   Если бота удаляют повторно, второго заведите с другого аккаунта Telegram: удаляют обычно аккаунт,
+   а не имя.
+2. GitHub → Settings → Secrets and variables → Actions → `BOT_TOKEN` → Update (или New secret) → новый токен.
 3. Supabase → Edge Functions → Secrets → `BOT_TOKEN` → новый токен. (Workflow поставит его и сам,
    если он есть в GitHub: шаг 4 это делает.)
 4. Actions → **Supabase** → **Run workflow**: он поставит секреты, выложит функции, поставит вебхук
-   на новый токен и впишет `apiUrl`.
-5. В BotFather ещё раз `/newapp` → новый бот → та же ссылка на приложение и то же фото
-   ([photo.html](../photo.html)); тексты для `/setdescription`, `/setabouttext`, `/setcommands`
-   и `/setuserpic` — готовые в [BOT-TEXTS.md](../BOT-TEXTS.md). Логин бота и адрес сервера
-   workflow вписывает в `config.js` сам: он спрашивает у Telegram `getMe` и коммитит —
-   `botUsername` и `apiUrl` появятся без вашего участия.
+   на новый токен и впишет `apiUrl` и `botUsername` (его workflow узнаёт сам через `getMe`).
+5. В BotFather ещё раз `/newapp` → новый бот → название `Привычки` → та же ссылка на приложение
+   `https://zhs6s24wsn-hue.github.io/Streak/` и то же фото ([photo.html](../photo.html)); тексты
+   для `/setdescription`, `/setabouttext`, `/setcommands` и `/setuserpic` — готовые в
+   [BOT-TEXTS.md](../BOT-TEXTS.md).
 
 Что при этом не потеряется:
 

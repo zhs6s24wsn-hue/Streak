@@ -64,8 +64,9 @@ Pages не соберётся на бесплатном тарифе — тог�
 
 ## Подключение к Telegram
 
-1. У [@BotFather](https://t.me/BotFather) → `/newbot` → получите токен.
-2. Там же `/newapp` → выберите бота → название «Стрик» → описание → фото 640×360
+1. У [@BotFather](https://t.me/BotFather) → `/newbot` → имя для людей «Привычки», юзернейм без слова
+   «streak» (например `privychki_dney_bot`) → получите токен.
+2. Там же `/newapp` → выберите бота → название «Привычки» → описание → фото 640×360
    (готовое — [photo.html](photo.html), кнопка «Скачать PNG») → URL приложения
    `https://zhs6s24wsn-hue.github.io/Streak/`.
    Альтернатива: `/setmenubutton` с той же ссылкой.

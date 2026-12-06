@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0c1c3a"/>
+      <stop offset="1" stop-color="#07122a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="512" cy="420" r="470" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2f81f7" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#2f81f7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="182" y1="182" x2="842" y2="842" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38b6ff"/>
+      <stop offset="1" stop-color="#1668d8"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#060e20" flood-opacity=".55"/>
+    </filter>
+  </defs>
+  <!-- Фон: Telegram обрежет квадрат в круг, поэтому узор ровно по всему полю. -->
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+  <!-- Кольцо серии: синий градиент, чуть светлее сверху-справа. -->
+  <circle cx="512" cy="512" r="336" fill="none" stroke="url(#ring)" stroke-width="74" stroke-linecap="round"/>
+  <!-- Галочка: белая, с мягкой тенью. -->
+  <path d="M352 520 L462 632 L700 372" fill="none" stroke="#ffffff" stroke-width="100"
+        stroke-linecap="round" stroke-linejoin="round" filter="url(#soft)"/>
+</svg>

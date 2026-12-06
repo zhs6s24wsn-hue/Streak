@@ -13,7 +13,9 @@
     moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
     leaf: '<path d="M5 19C5 10 10 5 20 4c0 10-5 15-15 15z"/><path d="M5 19l8-8"/>',
     dumbbell: '<path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/>',
-    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>'
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+    cigarette: '<rect x="2.5" y="14" width="14" height="5.5" rx="2"/><path d="M18.5 15.5H21"/><path d="M8 11.5c0-2 2.5-2 2.5-4.5"/><path d="M13 11.5c0-2 2.5-2 2.5-4.5"/>',
+    wine: '<path d="M8 3h8v4a4 4 0 0 1-8 0z"/><path d="M12 11v7"/><path d="M8.5 21h7"/>'
   };
   const ICON_KEYS = Object.keys(ICONS);
   const COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#14b8a6'];
@@ -362,6 +364,20 @@
     el('stats-empty').hidden = state.habits.length > 0;
     el('st-today').textContent = percentOver(1) + '%';
     el('st-week').textContent = percentOver(WEEK) + '%';
+
+    // Полоска недели: столбики по дням и средний процент.
+    let bars = '';
+    let sum = 0;
+    for (let i = 0; i < WEEK; i += 1) {
+      const d = shift(now, -(WEEK - 1 - i));
+      const s = dayStats(d);
+      const pct = s.total ? Math.round((s.done / s.total) * 100) : 0;
+      sum += pct;
+      bars += '<i class="wb' + (i === WEEK - 1 ? ' now' : '') + (s.total ? '' : ' is-empty') +
+        '" style="--h:' + Math.max(pct ? 8 : 4, pct) + '%"><em></em><b>' + WEEK_LETTERS[d.getDay()] + '</b></i>';
+    }
+    el('week-bars').innerHTML = bars;
+    el('week-total').textContent = Math.round(sum / WEEK) + '%';
     el('st-total').textContent = String(state.habits.reduce((n, h) => n + Object.keys(h.days).length, 0));
     const top = topStreak();
     el('st-best').textContent = top.n + ' ' + (top.habit ? unitOf(top.habit, top.n) : 'дней');

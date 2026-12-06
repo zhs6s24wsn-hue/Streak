@@ -676,3 +676,43 @@ html.is-full .app { padding-top: calc(22px + env(safe-area-inset-top)); }
 
 /* Шапка Telegram уже даёт отступ — свой сверху не удваиваем. */
 html:not(.is-full) .app { padding-top: calc(8px + env(safe-area-inset-top)); }
+
+
+/* ---------- статистика: полоска недели и значок приложения ---------- */
+.app-badge {
+  width: 44px; height: 44px; flex: 0 0 auto;
+  border-radius: 14px; display: grid; place-items: center;
+  color: #fff;
+  background: linear-gradient(160deg, #5eb0ff 0%, #2f81f7 58%, #1d5fd0 100%);
+  box-shadow: 0 8px 20px rgba(47, 129, 247, .28), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+.app-badge svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+.week-card {
+  margin-top: 20px; padding: 16px;
+  background: var(--card); border-radius: 22px; box-shadow: var(--shadow);
+  display: grid; gap: 14px;
+}
+.week-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.week-head span { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--hint); }
+.week-head strong { font-size: 22px; font-weight: 700; letter-spacing: -.02em; font-family: ui-rounded, var(--font); font-variant-numeric: tabular-nums; }
+
+.week-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 96px; }
+.wb { display: grid; grid-template-rows: 1fr auto; gap: 6px; justify-items: center; min-width: 0; }
+.wb em {
+  align-self: end; width: 100%; max-width: 24px; height: var(--h, 0%);
+  border-radius: 8px; background: linear-gradient(180deg, #5eb0ff, #2f81f7);
+  transition: height .35s cubic-bezier(.2, .8, .2, 1);
+}
+.wb.now em { background: linear-gradient(180deg, #6cb6ff, #2f81f7 60%, #1d6fe0); box-shadow: 0 6px 14px rgba(47, 129, 247, .3); }
+.wb.is-empty em { background: var(--track); }
+.wb b { font-size: 11px; font-weight: 700; color: var(--hint); font-style: normal; }
+.wb.now b { color: var(--accent); }
+
+/* ---------- настройки: значки в строках ---------- */
+#tab-settings .menu-item::before { margin-right: 10px; font-size: 16px; }
+#tab-settings .menu-item > span:first-of-type { margin-right: auto; }
+#menu-help::before { content: "💡"; }
+#menu-pro::before { content: "⭐"; }
+#menu-invite::before { content: "💌"; }
+#menu-reset::before { content: "🧹"; }

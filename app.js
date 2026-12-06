@@ -30,8 +30,8 @@
   const WEEK_LETTERS = ['В', 'П', 'В', 'С', 'Ч', 'П', 'С'];
   const WDAY_LABELS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
   const WDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
-  const SHEETS = ['sheet-add', 'sheet-habit', 'paywall'];
-  const TABS = ['today', 'stats', 'settings'];
+  const SHEETS = ['sheet-add', 'sheet-quit', 'sheet-habit', 'paywall'];
+  const TABS = ['today', 'quit', 'stats', 'settings'];
   const THEMES = ['auto', 'light', 'dark'];
   const PLANS = ['lifetime', 'monthly'];
   // Факты для отказа: что уже восстановилось к этому сроку.
@@ -69,6 +69,8 @@
 
   let state = loadState();
   const form = { icon: 'book', color: COLORS[0], weekly: 0, wdays: [] };
+  // Форма отказа живёт отдельно: в общей форме больше нет двусмысленного тумблера.
+  const qform = { icon: 'cigarette', color: COLORS[0] };
   let undone = null;
   let toastTimer = 0;
   let tab = 'today';
@@ -92,7 +94,7 @@
     if (!saved.freezes || typeof saved.freezes !== 'object') saved.freezes = { m: '', n: 0 };
     saved.habits = saved.habits
       .filter((h) => h && typeof h.id === 'string' && typeof h.name === 'string' && h.days && typeof h.days === 'object')
-      .map((h) => Object.assign({ weekly: 0, wdays: [], frozen: {}, notes: {}, remindAt: '' }, h));
+      .map((h) => Object.assign({ weekly: 0, wdays: [], frozen: {}, notes: {}, remindAt: '', quitAt: 0 }, h));
     // Приветствие не показываем тем, у кого уже есть привычки.
     if (saved.onboarded === undefined) saved.onboarded = saved.habits.length > 0;
     // Но после обновления приветствия показываем его всем ещё раз.
@@ -229,7 +231,7 @@
   // Сколько привычек существовало в этот день и сколько из них отмечено.
   function dayStats(d) {
     const key = keyOf(d);
-    const active = state.habits.filter((h) => createdKey(h) <= key && dueOn(h, d));
+    const active = state.habits.filter((h) => !h.quitAt && createdKey(h) <= key && dueOn(h, d));
     return { total: active.length, done: active.filter((h) => isDone(h, d)).length };
   }
 
@@ -262,7 +264,7 @@
 
   function topStreak() {
     let top = { n: 0, habit: null };
-    state.habits.forEach((h) => {
+    state.habits.filter((habit) => !habit.quitAt).forEach((h) => {
       const n = longestStreak(h);
       if (n > top.n) top = { n: n, habit: h };
     });
@@ -320,7 +322,6 @@
   }
 
   function habitHtml(habit, index) {
-    if (habit.quitAt) return quitCard(habit, index);
     const now = new Date();
     const due = dueOn(habit, now);
     const done = isDone(habit, now);
@@ -384,14 +385,20 @@
     const tips = Object.keys(habit.notes || {}).sort();
     const last = tips.length ? habit.notes[tips[tips.length - 1]] : '';
     const cheer = days >= 1 ? ' ' + CHEERS[days % CHEERS.length] : '';
+    const unit = days > 0 ? plural(days, 'день', 'дня', 'дней') : plural(quitHours(habit), 'час', 'часа', 'часов');
     return '<li class="quit" style="--c:' + habit.color + ';--i:' + (index || 0) + '">' +
       '<div class="quit-top">' +
         '<span class="quit-ico">' + (EMOJI[habit.icon] || '🚭') + '</span>' +
         '<div class="quit-head">' +
           '<p class="quit-name">' + esc(habit.name) + '</p>' +
-          '<p class="quit-since" data-quit="' + habit.id + '">' + quitCounter(habit) + ' без</p>' +
+          '<p class="quit-since" data-quit="' + habit.id + '">' +
+            '<em>' + (days > 0 ? days : quitHours(habit)) + '</em> ' + unit + ' без' +
+          '</p>' +
         '</div>' +
-        '<button class="icon-btn ghost" type="button" data-open="' + habit.id + '" aria-label="Заметка">✎</button>' +
+        '<div class="quit-actions">' +
+          '<button class="icon-btn ghost" type="button" data-open="' + habit.id + '" aria-label="Заметка">✎</button>' +
+          '<button class="del" type="button" data-qdel="' + habit.id + '" aria-label="Удалить отказ">×</button>' +
+        '</div>' +
       '</div>' +
       '<p class="quit-fact">' + esc(quitFact(habit) + cheer) + '</p>' +
       (last ? '<p class="quit-note">' + esc(last) + '</p>' : '') +
@@ -402,8 +409,9 @@
     const now = new Date();
     el('date').textContent = cap(WEEKDAYS[now.getDay()]) + ', ' + now.getDate() + ' ' + MONTHS[now.getMonth()];
 
-    const total = state.habits.length;
-    const planned = state.habits.filter((h) => dueOn(h, now));
+    const habits = state.habits.filter((habit) => !habit.quitAt);
+    const total = habits.length;
+    const planned = habits.filter((h) => dueOn(h, now));
     const done = planned.filter((h) => isDone(h, now)).length;
     const percent = planned.length ? Math.round((done / planned.length) * 100) : 0;
 
@@ -420,7 +428,7 @@
       ? 'PRO активен'
       : 'Бесплатно: ' + Math.min(total, cfg.freeLimit) + ' из ' + cfg.freeLimit;
 
-    el('list').innerHTML = state.habits.map((habit, index) => habitHtml(habit, index)).join('');
+    el('list').innerHTML = habits.map((habit, index) => habitHtml(habit, index)).join('');
     // Карточки всплывают по очереди только когда список появился заново.
     el('list').classList.toggle('is-fresh', listStagger);
     el('list').hidden = total === 0;
@@ -469,7 +477,7 @@
     }
     el('heat').innerHTML = cells;
 
-    el('rows').innerHTML = state.habits.map((h) => {
+    el('rows').innerHTML = state.habits.filter((h) => !h.quitAt).map((h) => {
       const pct = habitPercent(h, MONTH);
       const cur = streakOf(h);
       const rec = longestStreak(h);
@@ -527,8 +535,18 @@
 
   function render() {
     renderToday();
+    renderQuit();
     renderStats();
     renderSettings();
+  }
+
+  function renderQuit() {
+    const habits = state.habits.filter((habit) => habit.quitAt)
+      .sort((a, b) => Number(b.quitAt) - Number(a.quitAt));
+    el('quit-empty').hidden = habits.length > 0;
+    el('quit-list').innerHTML = habits.map((habit, index) => quitCard(habit, index)).join('');
+    el('quit-list').classList.toggle('is-fresh', listStagger);
+    listStagger = false;
   }
 
   function renderChips() {
@@ -732,7 +750,7 @@
       frozen: {},
       notes: {},
       remindAt: '',
-      quitAt: form.quit ? Math.min(parseDay(el('quit-date').value), Date.now()) : 0,
+      quitAt: 0,
       createdAt: Date.now()
     });
     input.value = '';
@@ -741,6 +759,33 @@
     closeSheets();
     haptic('done');
     toast('Привычка добавлена');
+  }
+
+  /* ---------- начало отказа ---------- */
+  function addQuit() {
+    const input = el('q-name');
+    const name = input.value.trim();
+    if (!name) { input.focus(); toast('Введите название'); return; }
+    state.habits.push({
+      id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name: name.slice(0, 40),
+      icon: qform.icon,
+      color: qform.color,
+      weekly: 0,
+      wdays: [],
+      days: {},
+      frozen: {},
+      notes: {},
+      remindAt: '',
+      quitAt: Math.min(parseDay(el('q-date').value), Date.now()),
+      createdAt: Date.now()
+    });
+    input.value = '';
+    save();
+    render();
+    closeSheets();
+    haptic('done');
+    toast('Пошёл счёт дней без');
   }
 
   /* ---------- шторка привычки ---------- */
@@ -824,7 +869,7 @@
       total += s.total;
       done += s.done;
     }
-    const rows = state.habits.map((h) => {
+    const rows = state.habits.filter((h) => !h.quitAt).map((h) => {
       let count = 0;
       let target = h.weekly;
       if (h.weekly) {
@@ -953,7 +998,7 @@
     const dir = TABS.indexOf(name) >= TABS.indexOf(tab) ? 1 : -1;
     haptic('pick');
     tab = name;
-    if (name === 'today') listStagger = true;
+    if (name === 'today' || name === 'quit') listStagger = true;
     TABS.forEach((t) => { el('tab-' + t).hidden = t !== name; });
     const panel = el('tab-' + name);
     panel.style.setProperty('--dir', String(dir));
@@ -1030,18 +1075,21 @@
     document.body.classList.add('locked');
     syncBackButton();
     if (id === 'paywall') renderPlans();
-    if (id === 'sheet-add') {
-      form.quit = false;
-      renderQuitSwitch();
-      setTimeout(() => el('habit-name').focus(), 220);
+    if (id === 'sheet-add') setTimeout(() => el('habit-name').focus(), 220);
+    if (id === 'sheet-quit') {
+      el('q-date').value = dayValue(Date.now());
+      renderQuitForm();
+      setTimeout(() => el('q-name').focus(), 220);
     }
   }
 
-  function renderQuitSwitch() {
-    el('quit-switch').classList.toggle('on', !!form.quit);
-    el('quit-switch').setAttribute('aria-checked', String(!!form.quit));
-    el('quit-date-field').hidden = !form.quit;
-    if (form.quit && !el('quit-date').value) el('quit-date').value = dayValue(Date.now());
+  function renderQuitForm() {
+    el('q-icons').innerHTML = ICON_KEYS.map((key) =>
+      '<button type="button" class="chip chip-icon' + (key === qform.icon ? ' on' : '') + '" data-qicon="' + key + '" aria-label="Иконка"><span class="chip-emoji">' + EMOJI[key] + '</span></button>'
+    ).join('');
+    el('q-colors').innerHTML = COLORS.map((color) =>
+      '<button type="button" class="chip chip-color' + (color === qform.color ? ' on' : '') + '" data-qcolor="' + color + '" style="--c:' + color + '" aria-label="Цвет"></button>'
+    ).join('');
   }
 
   // Дата из поля в миллисекунды; пусто — сегодня.
@@ -1181,9 +1229,23 @@
       haptic('pick');
     });
     el('full-switch').addEventListener('click', toggleFullscreen);
-    el('quit-switch').addEventListener('click', () => {
-      form.quit = !form.quit;
-      renderQuitSwitch();
+    el('quit-add').addEventListener('click', () => {
+      if (canAdd()) openSheet('sheet-quit'); else openSheet('paywall');
+    });
+    el('q-save').addEventListener('click', addQuit);
+    el('q-name').addEventListener('keydown', (event) => { if (event.key === 'Enter') addQuit(); });
+    el('q-icons').addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-qicon]');
+      if (!chip) return;
+      qform.icon = chip.getAttribute('data-qicon');
+      renderQuitForm();
+      haptic('pick');
+    });
+    el('q-colors').addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-qcolor]');
+      if (!chip) return;
+      qform.color = chip.getAttribute('data-qcolor');
+      renderQuitForm();
       haptic('pick');
     });
     el('pro-restore').addEventListener('click', restorePro);
@@ -1227,6 +1289,13 @@
       if (delBtn) { removeHabit(delBtn.getAttribute('data-del')); return; }
       const openBtn = event.target.closest('[data-open]');
       if (openBtn) openHabit(openBtn.getAttribute('data-open'));
+    });
+
+    el('quit-list').addEventListener('click', (event) => {
+      const openBtn = event.target.closest('[data-open]');
+      if (openBtn) { openHabit(openBtn.getAttribute('data-open')); return; }
+      const delBtn = event.target.closest('[data-qdel]');
+      if (delBtn) removeHabit(delBtn.getAttribute('data-qdel'));
     });
 
     el('emoji-chips').addEventListener('click', (event) => {
@@ -1447,7 +1516,7 @@
     // Счётчики «без» тикают сами: раз в полминуты перерисовываем «Сегодня».
     clearInterval(quitTimer);
     quitTimer = setInterval(() => {
-      if (tab === 'today' && state.habits.some((habit) => habit.quitAt)) renderToday();
+      if ((tab === 'today' || tab === 'quit') && state.habits.some((habit) => habit.quitAt)) render();
     }, 30000);
 
     el('paywall-lead').textContent = 'В бесплатной версии — ' + cfg.freeLimit + ' привычки. PRO снимает лимит.';

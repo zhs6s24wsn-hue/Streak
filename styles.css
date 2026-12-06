@@ -760,3 +760,22 @@ html:not(.is-full) .app { padding-top: calc(8px + env(safe-area-inset-top)); }
 
 .field.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .field.switch-row .field-label { flex: 1 1 auto; }
+
+
+/* ---------- вкладка «Отказ» ---------- */
+.quit-list { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; }
+.quit-list.is-fresh .quit { animation: habit-in .34s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+#tab-quit .quit { padding: 16px; border-radius: 24px; gap: 12px; }
+#tab-quit .quit-ico { width: 46px; height: 46px; border-radius: 16px; font-size: 26px; }
+#tab-quit .quit-name { font-size: 16px; }
+.quit-since { display: flex; align-items: baseline; gap: 5px; }
+.quit-since em {
+  font-style: normal; font-size: 26px; font-weight: 800; letter-spacing: -.03em;
+  font-family: ui-rounded, var(--font); font-variant-numeric: tabular-nums;
+}
+#tab-quit #quit-add { font-size: 24px; }
+.tabbar { grid-template-columns: repeat(4, 1fr); }
+.tab span { font-size: 10px; }
+
+
+.quit-actions { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }

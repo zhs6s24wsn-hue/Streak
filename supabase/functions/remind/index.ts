@@ -47,6 +47,17 @@ const SMOKE_FACTS = [
   { d: 1825, t: 'Пять лет: риск инсульта как у некурящих' }
 ];
 
+const SNUS_FACTS = [
+  { d: 0, t: 'Через час никотин в крови начинает падать' },
+  { d: 1, t: 'Сутки: никотина нет, пульс и давление ровнее' },
+  { d: 3, t: 'Три дня: дёсны и слизистая перестают неметь' },
+  { d: 7, t: 'Неделя: вкус и запах острее, тяга слабее' },
+  { d: 14, t: 'Две недели: дёсны заживают, слюна в норме' },
+  { d: 30, t: 'Месяц: пульс и давление спокойнее, сон глубже' },
+  { d: 90, t: 'Три месяца: дёсны восстановились, налёт уходит' },
+  { d: 365, t: 'Год: риск болезней дёсен и сердца ниже' }
+];
+
 const WINE_FACTS = [
   { d: 0, t: 'Через 24 часа организм вывел продукты распада' },
   { d: 2, t: 'Два дня: сон глубже, тревога ниже' },
@@ -69,7 +80,9 @@ function quitText(state) {
   }
   if (!best) return '';
 
-  const list = best.habit.icon === 'wine' ? WINE_FACTS : SMOKE_FACTS;
+  const list = best.habit.icon === 'wine'
+    ? WINE_FACTS
+    : best.habit.icon === 'snus' ? SNUS_FACTS : SMOKE_FACTS;
   let fact = list[0].t;
   for (const item of list) if (best.days >= item.d) fact = item.t;
 

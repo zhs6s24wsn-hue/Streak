@@ -22,6 +22,8 @@
   // Иконки, нарисованные вручную: там, где эмодзи не хватает, показываем картинку.
   const PICTURES = { snus: 'snus.svg' };
   const ICON_KEYS = Object.keys(EMOJI);
+  // В отказе только то, что бросают: сигареты, снюс и алкоголь.
+  const QUIT_ICONS = ['cigarette', 'snus', 'wine'];
   const COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#14b8a6'];
   const GOALS = [
     { value: 0, label: 'Каждый день' },
@@ -1391,7 +1393,7 @@
   }
 
   function renderQuitForm() {
-    el('q-icons').innerHTML = ICON_KEYS.map((key) =>
+    el('q-icons').innerHTML = QUIT_ICONS.map((key) =>
       '<button type="button" class="chip chip-icon' + (key === qform.icon ? ' on' : '') + '" data-qicon="' + key + '" aria-label="Иконка"><span class="chip-emoji">' + glyph(key) + '</span></button>'
     ).join('');
     el('q-colors').innerHTML = COLORS.map((color) =>
